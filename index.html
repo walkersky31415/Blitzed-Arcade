@@ -586,14 +586,54 @@ else if(t===1){a=r(12)+2;b=r(12)+2;q=a+" × "+b;ans=a*b}
 else{a=r(12)+3;b=r(12)+3;c=r(50);q=a+" × "+b+" + "+c;ans=a*b+c}
 return{t:"What is "+q+"?",ans}}
 function mini(keep){const m=mg();
-for(const k of["m","s","g","r","y","w","n","e"]){const left=me.admin?99:MG_MAX-m[k];$("q"+k+"L").textContent=left+" of "+MG_MAX+" left today · +"+MG_REWARD+" coins per correct answer";$("q"+k+"B").disabled=left<=0}
+for(const k of["m","s","g","r","y","w","n","e"]){const left=me.admin?99:MG_MAX-m[k];const rewardLabel=cloudUserId?(k==="m"?"server-verified +40 coins":"no server coin reward yet"):"+"+MG_REWARD+" coins per correct answer";$("q"+k+"L").textContent=left+" of "+MG_MAX+" left today · "+rewardLabel;$("q"+k+"B").disabled=left<=0}
 {const B=$("qInfBox");B.innerHTML="";infCard("mini",B,()=>mini(true))}if(!keep)$("qBox").hidden=true}
 function quiz(k){
 const m=mg();if(!me.admin&&m[k]>=MG_MAX)return;mark("mini");
-const n=Math.min(m[k],4);m[k]++;persist();
 const T=$("qT"),A=$("qA"),R=$("qR");$("qBox").hidden=false;R.textContent="";A.innerHTML="";
+if(cloudUserId&&k==="m"){
+  T.textContent="Generating a secure question…";
+  (async()=>{
+    try{
+      const q=await arcadeServer("math_question");
+      if(!q.success)throw new Error(q.error||"Could not create a question");
+      m.m++;persist();
+      T.textContent=q.question;
+      const i=document.createElement("input"),b=document.createElement("button");
+      i.type="number";i.inputMode="numeric";i.placeholder="Your answer";b.textContent="Submit";
+      const go=async()=>{
+        if(i.disabled||i.value.trim()==="")return;
+        i.disabled=true;b.disabled=true;
+        try{
+          const result=await arcadeServer("math_answer",{challenge_id:q.challenge_id,answer:i.value.trim()});
+          if(!result.success)throw new Error(result.error||"Could not validate answer");
+          if(result.correct){
+            serverWalletBalance=Number(result.balance);
+            me.coins=serverWalletBalance;
+            me.qs=(me.qs||0)+1;
+            ms().st.qz++;me.qzT=(me.qzT||0)+1;
+            R.className="grn2 pop";R.textContent="Correct! +"+result.reward+" server-verified coins.";
+          }else{
+            me.qs=0;R.className="err pop";R.textContent="Not quite. No coins were awarded.";
+          }
+          persist();ui();mini(true);
+        }catch(err){
+          R.className="err pop";R.textContent=err.message||"Answer could not be checked.";
+          b.disabled=false;i.disabled=false;
+        }
+      };
+      b.onclick=go;i.onkeydown=e=>{if(e.key==="Enter")go()};
+      A.append(i,b);i.focus();
+    }catch(err){
+      R.className="err pop";R.textContent=err.message||"Could not load a secure question.";
+      mini(true);
+    }
+  })();
+  return;
+}
+const n=Math.min(m[k],4);m[k]++;persist();
 const end=(ok,ans)=>{A.querySelectorAll("button,input").forEach(x=>x.disabled=true);
-if(ok){me.qs=(me.qs||0)+1;const sb=Math.min(5,me.qs-1)*10,gain=Math.floor((MG_REWARD+sb)*infm("mini"));me.coins+=gain;ms().st.qz++;me.qzT=(me.qzT||0)+1;R.className="grn2 pop";R.textContent="Correct! +"+gain+" coins"+(sb?" (streak x"+me.qs+")":"")}else{me.qs=0;R.className="err pop";R.textContent="Not quite. The answer was "+ans+"."}
+if(ok){me.qs=(me.qs||0)+1;const sb=Math.min(5,me.qs-1)*10,gain=Math.floor((MG_REWARD+sb)*infm("mini"));awardCoins(gain);ms().st.qz++;me.qzT=(me.qzT||0)+1;R.className="grn2 pop";R.textContent=cloudUserId?"Correct! This quiz mode does not award server coins yet.":"Correct! +"+gain+" coins"+(sb?" (streak x"+me.qs+")":"")}else{me.qs=0;R.className="err pop";R.textContent="Not quite. The answer was "+ans+"."}
 persist();ui();mini(true)};
 if(k==="m"){const q=mathQ(n),i=document.createElement("input"),b=document.createElement("button");
 T.textContent=q.t;i.type="number";i.inputMode="numeric";i.placeholder="Your answer";b.textContent="Submit";
@@ -658,14 +698,14 @@ d.innerHTML=`<b>👹 ${B.n}</b><span class="mu">${B.game} boss encounter · Reac
 b.className="red";b.textContent="⚔️ Fight";b.disabled=!open||left<=0||won;b.onclick=()=>start(i);d.appendChild(b);G.appendChild(d)})}
 function bossEnd(win){
 const B=g.B,bi=g.bi,m=mg(),RW=Math.floor(B.rw*infm("boss"));playing=false;me.runs++;runStats();let note="";
-if(win){if(!m.bw[bi]){m.bw[bi]=1;me.coins+=RW;giveKey(2);note=`<br>Reward <b class="gold">+${RW.toLocaleString()}</b> coins`}else if(me.bpass){const r=Math.floor(RW*.1);me.coins+=r;note=`<br>Repeat win: <b class="gold">+${r.toLocaleString()}</b> coins`}
+if(win){if(!m.bw[bi]){m.bw[bi]=1;awardCoins(RW);giveKey(2);note=`<br>Reward <b class="gold">+${RW.toLocaleString()}</b> coins`}else if(me.bpass){const r=Math.floor(RW*.1);awardCoins(r);note=`<br>Repeat win: <b class="gold">+${r.toLocaleString()}</b> coins`}
 me.bd=me.bd||[];if(!me.bd.includes(bi)){me.bd.push(bi);if(B.skin&&!me.skins.includes(B.skin)){me.skins.push(B.skin);note+="<br>New skin unlocked: "+B.skin}
 if(B.title){const t=me.tts=me.tts||["Rookie"];if(!t.includes(B.title)){t.push(B.title);note+="<br>New title: "+B.title}}}
 if(!g.hits){me.fl=me.fl||{};me.fl.ut=1}}
 checkAch();persist();ui();const left=me.admin||me.bpass?99:BOSS_TRIES-m.bt[bi];
 if(win)overlay(B.n+" DEFEATED!","You reached "+B.goal.toLocaleString()+" points."+note,"Menu",quit,"Defeated "+B.n+"!");
 else overlay("THE BOSS WINS","You reached "+Math.floor(g.score).toLocaleString()+" of "+B.goal.toLocaleString()+" points."+(left>=99?"<br>Unlimited attempts":"<br>Attempts left today: "+left),left>0?"Try again":"Menu",left>0?()=>start(bi):quit)}
-function dailyEnd(){playing=false;const sc=Math.floor(g.score),c=g.weekly?1500+Math.floor(sc*.2):300+Math.floor(sc*.1);me.coins+=c;giveKey(g.weekly?2:1);me.runs++;runStats();checkAch();persist();ui();
+function dailyEnd(){playing=false;const sc=Math.floor(g.score),c=g.weekly?1500+Math.floor(sc*.2):300+Math.floor(sc*.1);awardCoins(c);giveKey(g.weekly?2:1);me.runs++;runStats();checkAch();persist();ui();
 overlay("DAILY CHALLENGE DONE",`Score <b>${sc}</b><br>Reward <b class="gold">+${c}</b> coins. Come back tomorrow!`,"Menu",quit,"Daily challenge: "+sc)}
 const MP=[["Dodge 60 rocks","rk",60,150],["Collect 25 coins","cn",25,150],["Play 3 runs","rn",3,100],["Score 1,500 in one run","sc",1500,200],["Survive 90 seconds in one run","sv",90,200],["Survive 45 seconds without boosting","nb",45,250],["Answer 3 quiz questions correctly","qz",3,150],["Dig 300 m in Dig to the Core","dg",300,150],["Finish 2 races","rc",2,200],["Unscramble 2 words","w",2,180]];
 const picks=()=>{const h=[...today()].reduce((a,c)=>(a*31+c.charCodeAt(0))>>>0,7)%MP.length;return[0,2,4].map(o=>(h+o)%MP.length)};
@@ -675,18 +715,18 @@ function seeded(k){let a=[...(k||today())].reduce((x,c)=>(x*31+c.charCodeAt(0))>
 function missions(){
 const G=$("missGrid"),m=ms(),ss=me.sk||{last:"",n:0},got=ss.last===today(),yd=new Date(Date.now()-864e5).toLocaleDateString("en-CA"),nx=ss.last===yd?ss.n+1:1,rw=50*Math.min(nx,7),dc=mg().dc;G.innerHTML="";
 const card=(h,sub,label,dis,fn)=>{const d=document.createElement("div"),b=document.createElement("button");d.className="card item";d.innerHTML=`<b>${h}</b><span class="mu">${sub}</span>`;b.textContent=label;b.disabled=dis;b.onclick=fn;d.appendChild(b);G.appendChild(d)};
-card(`🔥 Login streak: ${ss.n}`,`Today's bonus: ${rw} coins (grows until day 7). Day 30 pays +10,000!`,got?"Claimed today":"Claim +"+rw,got,()=>{me.sk={last:today(),n:nx};me.coins+=rw+(nx%30===0?10000:0);persist();ui();missions()});
+card(`🔥 Login streak: ${ss.n}`,`Today's bonus: ${rw} coins (grows until day 7). Day 30 pays +10,000!`,got?"Claimed today":"Claim +"+rw,got,()=>{me.sk={last:today(),n:nx};awardCoins(rw+(nx%30===0?10000:0));persist();ui();missions()});
 picks().forEach(i=>{const[t,k,goal,r]=MP[i],v=Math.min(m.st[k],goal),dn=v>=goal,cl=m.cl.includes(i);
-card("🎯 "+t,`${v} / ${goal} · reward ${r} coins`,cl?"Claimed":dn?"Claim +"+r:"In progress",!dn||cl,()=>{m.cl.push(i);me.coins+=r;giveKey(1);persist();ui();missions()})});
+card("🎯 "+t,`${v} / ${goal} · reward ${r} coins`,cl?"Claimed":dn?"Claim +"+r:"In progress",!dn||cl,()=>{m.cl.push(i);awardCoins(r);giveKey(1);persist();ui();missions()})});
 card("🌠 Daily challenge","Same rock pattern for everyone today. One try. Reward 300 coins + 10% of your score.",dc&&!me.admin?"Done today":"Play",!me.admin&&!!dc,()=>start("daily"));
 card("🗓️ Weekly challenge","Same rock pattern for everyone this week. One try a week. Reward 1,500 coins + 20% of your score.",me.wk===wk()&&!me.admin?"Done this week":"Play",!me.admin&&me.wk===wk(),()=>start("weekly"));
 {const wg=me.wg&&me.wg.w===wk()?me.wg:{g:{},c:0},n=GK.filter(k=>wg.g[k]).length;
-card("🌐 Weekly: play every game",`Play all ${GK.length} games this week (${n} / ${GK.length}). Reward 5,000 coins + 2 keys.`,wg.c?"Claimed":n>=GK.length?"Claim":"In progress",wg.c||n<GK.length,()=>{me.wg.c=1;me.coins+=5000;giveKey(2);persist();ui();missions()})}
+card("🌐 Weekly: play every game",`Play all ${GK.length} games this week (${n} / ${GK.length}). Reward 5,000 coins + 2 keys.`,wg.c?"Claimed":n>=GK.length?"Claim":"In progress",wg.c||n<GK.length,()=>{me.wg.c=1;awardCoins(5000);giveKey(2);persist();ui();missions()})}
 card("🎁 Reward chest","Keys: "+(me.keys||0)+". Earn keys from missions, boss wins, race wins and challenges. Coins, backgrounds, titles or a jackpot.","Open (1 key)",!(me.keys>0),openChest)}
 function openChest(){if(!(me.keys>0))return;me.keys--;const r=Math.random(),bg=Object.keys(BG).filter(n=>!(me.bgs||["Deep Space"]).includes(n)),tt=Object.keys(TT).filter(n=>TT[n]!==Infinity&&!(me.tts||["Rookie"]).includes(n));let t;
-if(r<.1){me.coins+=25000;t="JACKPOT! +25,000 coins"}
+if(r<.1){awardCoins(25000);t="JACKPOT! +25,000 coins"}
 else if(r<.3&&(bg.length||tt.length)){if(bg.length&&(!tt.length||Math.random()<.5)){const n=bg[Math.floor(Math.random()*bg.length)];(me.bgs=me.bgs||["Deep Space"]).push(n);t="New background: "+n}else{const n=tt[Math.floor(Math.random()*tt.length)];(me.tts=me.tts||["Rookie"]).push(n);t="New title: "+n}}
-else{const c=500+Math.floor(Math.random()*4500);me.coins+=c;t="+"+c.toLocaleString()+" coins"}
+else{const c=500+Math.floor(Math.random()*4500);awardCoins(c);t="+"+c.toLocaleString()+" coins"}
 $("mMsg").textContent="🎁 "+t;checkAch();persist();ui();missions()}
 function cat(o,key,sel,ic){const G=$("shopGrid"),f=Object.keys(o)[0],list=me[key]=me[key]||[f];
 for(const[n,p]of Object.entries(o)){const own=list.includes(n),on=(me[sel]||f)===n,d=document.createElement("div"),b=document.createElement("button");
@@ -702,9 +742,9 @@ const AC={"FIRST FLIGHT":["Complete a run",m=>m.runs>=1],"COIN COLLECTOR":["Hold
 const def=(name,h)=>({name,h,coins:100,skins:["NOVA"],skin:"NOVA",up:{},ach:[],runs:0,best:0,total:0,level:1});
 const soft=l=>l<=10?l:10+Math.sqrt(l-10)*2.5,rawl=n=>me.up[n]||0,lv=n=>soft(rawl(n));
 function need(){if(!me){me=def("Guest","");me.guest=true;me.coins=5000}}
-function checkAch(){for(const[n,[,f,r]]of Object.entries(AC))if(f(me)&&!me.ach.includes(n)){me.ach.push(n);me.coins+=r||0}}
+function checkAch(){for(const[n,[,f,r]]of Object.entries(AC))if(f(me)&&!me.ach.includes(n)){me.ach.push(n);awardCoins(r||0}}
 function persist(){
-  if(!me||me.guest||me.admin)return;
+  if(!me||me.guest||me.admin)return);
   save();
   if(!cloudUserId)return;
   if(cloudSaveTimer)clearTimeout(cloudSaveTimer);
@@ -748,6 +788,13 @@ function fin(){$("lp").value="";show("menu")}
 let cloudUserId=null;
 let cloudSaveTimer=null;
 let serverOwnedItems=[];
+let serverWalletBalance=null;
+function awardCoins(amount){
+  if(cloudUserId)return 0;
+  const value=Math.max(0,Math.floor(Number(amount)||0));
+  me.coins+=value;
+  return value;
+}
 
 async function loadCloudProfile(user){
   const {data,error}=await supabaseClient.functions.invoke("Blitzed-Arcade",{method:"GET"});
@@ -804,6 +851,7 @@ async function completeCloudSignIn(user){
   player.name=profile?.username||player.name||user.user_metadata?.username||"Pilot";
   // Wallet and inventory are server-owned; never restore their values from browser save JSON.
   player.coins=walletBalance;
+  serverWalletBalance=walletBalance;
   serverOwnedItems=serverInventory;
   player.skins=Array.isArray(player.skins)?player.skins:[];
   for(const itemId of serverInventory){
@@ -873,7 +921,7 @@ async function restoreCloudSession(){
 async function logout(){
   try{await supabaseClient.auth.signOut()}catch(err){console.warn("Sign-out issue:",err)}
   if(cloudSaveTimer){clearTimeout(cloudSaveTimer);cloudSaveTimer=null}
-  cloudUserId=null;serverOwnedItems=[];me=null;db.cur=null;save();show("menu");
+  cloudUserId=null;serverOwnedItems=[];serverWalletBalance=null;me=null;db.cur=null;save();show("menu");
 }
 function admin(){
 const b=$("admList");b.innerHTML=Object.keys(db.users).length?"":`<p class="mu">No player accounts on this device yet.</p>`;
@@ -892,7 +940,7 @@ w.append(s,m,d);r.appendChild(w);b.appendChild(r)}}
 function done(){checkAch();persist();ui();shop()}
 function shop(){
 const g=$("shopGrid");g.innerHTML="";
-$("shopNote").textContent=me.guest?"Guest mode: you start with 5,000 coins to test. Purchases aren't saved.":cloudUserId?"Account shop: skin purchases use your server wallet. Other game rewards and upgrades are not yet server-verified.":"Spend coins on skins and upgrades.";
+$("shopNote").textContent=me.guest?"Guest mode: you start with 5,000 coins to test. Purchases aren't saved.":cloudUserId?"Secure wallet: Math Quiz rewards and skin purchases are server-verified. Other game rewards are not yet credited to your secure wallet.":"Spend coins on skins and upgrades.";
 for(const[n,[p,c,k]]of Object.entries(SK)){
 const own=cloudUserId&&p>0?serverOwnedItems.includes("skin_"+n.toLowerCase()):me.skins.includes(n),sel=me.skin===n,d=document.createElement("div");d.className="card item";
 d.innerHTML=`<div class="sw" style="background:${c};box-shadow:0 0 24px ${c}">🚀</div><b>${n}</b><small class="mu">${perk(k)}<br>⚡ Ability: ${(AB[n]||[""])[0]}</small><span class="gold">${own?(sel?"Equipped":"Owned"):p===Infinity?"Reward: beat "+(n==="TITAN"?"Boss IV":"Boss II"):"🪙 "+p}</span>`;
@@ -906,6 +954,7 @@ b.addEventListener("click",async()=>{
     try{
       const result=await buyServerSkin(n);
       me.coins=Number(result.balance);
+      serverWalletBalance=me.coins;
       if(!serverOwnedItems.includes("skin_"+n.toLowerCase()))serverOwnedItems.push("skin_"+n.toLowerCase());
       if(!me.skins.includes(n))me.skins.push(n);
       me.skin=n;
@@ -1069,7 +1118,7 @@ $("hBo").textContent=Math.floor(g.boost);$("hSh").textContent=(g.shield?"🛡️
 function over(){
 playing=false;if(g.boss)return bossEnd(false);if(g.daily)return dailyEnd();const s=Math.floor(g.score),rec=!g.mode&&s>me.best;
 const mult=1+lv("Coin Multiplier")*.25+sk().coin+(me.stars||0)*.05+(me.dig?.03*(me.dig.lr.length-1):0),earn=Math.floor((s*.15+g.got*5)*mult*infm("sd")*(g.mode==="hardcore"?2:g.mode==="storm"?1.5:1)*(1+(g.mods.fast?.5:0)+(g.mods.nopu?.3:0)+(g.mods.frag?.8:0)));
-me.coins+=earn;me.total+=s;me.runs++;runStats();(me.hist=me.hist||[]).push(s);if(me.hist.length>20)me.hist.shift();me.level=Math.max(me.level,g.level);
+awardCoins(earn);me.total+=s;me.runs++;runStats();(me.hist=me.hist||[]).push(s);if(me.hist.length>20)me.hist.shift();me.level=Math.max(me.level,g.level);
 if(rec)me.best=s;
 checkAch();persist();ui();
 overlay(rec?"NEW RECORD!":"RUN COMPLETE",`Score <b>${s}</b> · Level ${g.level}<br>Coins collected: ${g.got}<br>Earned <b class="gold">+${earn}</b> coins`,"Play again",()=>start(g.mode||false),"Score "+s+(g.mode?" ("+g.mode+")":""))}
@@ -1221,7 +1270,7 @@ if(Object.entries(n[1]).every(([id,k])=>(c.inv[id]||0)>=k)){for(const[id,k]of Ob
 else bmsg("Need "+Object.entries(n[1]).map(([id,k])=>k+" "+BK[id][0]).join(", ")+" for "+n[0])}
 function bSmelt(){const c=me.bc;let n=0;for(const[o,b]of[[5,10],[6,11]]){const k=Math.min(c.inv[o]||0,c.inv[4]||0);c.inv[o]=(c.inv[o]||0)-k;c.inv[4]=(c.inv[4]||0)-k;c.inv[b]=(c.inv[b]||0)+k;n+=k}bmsg(n?"Smelted "+n+" ore into bars (used coal)!":"Smelting needs iron or gold ore plus coal.")}
 function bSell(){const c=me.bc;let v=0;for(const id in c.inv){const keep=[4,5,6,7,10,11].includes(+id)?0:20,n=Math.max(0,c.inv[id]-keep);v+=n*BK[id][4];c.inv[id]-=n}
-const m=Math.floor(v*infm("blk")*(1+sk().coin)*(1+.25*lv("Coin Multiplier"))*(1+.05*(me.stars||0)));me.coins+=m;checkAch();persist();ui();bmsg("Sold ores and extras for 🪙 "+m)}
+const m=Math.floor(v*infm("blk")*(1+sk().coin)*(1+.25*lv("Coin Multiplier"))*(1+.05*(me.stars||0)));awardCoins(m);checkAch();persist();ui();bmsg("Sold ores and extras for 🪙 "+m)}
 function bLoop(t){if(!bRun)return;braf=requestAnimationFrame(bLoop);const dt=Math.min((t-blast)/16.67,2);blast=t;bUpd(dt/60);bDraw();if(++bn%10===0)bHud();if(++bt%600===0)bSave()}
 function bUpd(s){const sp=6*(1+.1*lv("Boost Core"));
 if(keys.b&&bp.g)bp.vy=-11.5;bp.vy=Math.min(bp.vy+32*s,25);
@@ -1238,7 +1287,7 @@ if(!bhit(nx,z.y))z.x=nx;else if(z.g)z.vy=-9;
 const ny=z.y+z.vy*s;if(!bhit(z.x,ny)){z.y=ny;z.g=0}else{if(z.vy>0)z.g=1;z.vy=0}
 if(Math.abs(z.x-bp.x)<.7&&Math.abs(z.y-bp.y)<1.6&&bhurt<=0){bhurt=1;bhp--;beep(120,.15,"sawtooth");
 if(bhp<=0){bhp=10;bT=0;bz=[];bp.x=Math.floor(BWd/2);bp.y=0;while(!bsolid(bp.x,bp.y))bp.y++;bp.y-=2;bmsg("You were knocked out! Back to spawn at dawn.")}}
-if(bm.d&&!bplace&&z.cd<=0&&breach(tx,ty)&&tx+.5>z.x-.3&&tx+.5<z.x+1&&ty+.5>z.y-.2&&ty+.5<z.y+2){z.cd=.4;z.hp-=1+me.bc.tool*.5;if(z.hp<=0){const g=5*(me.bc.tool+1);me.coins+=g;ui();bmsg("Zombie defeated! +"+g+" coins")}}}
+if(bm.d&&!bplace&&z.cd<=0&&breach(tx,ty)&&tx+.5>z.x-.3&&tx+.5<z.x+1&&ty+.5>z.y-.2&&ty+.5<z.y+2){z.cd=.4;z.hp-=1+me.bc.tool*.5;if(z.hp<=0){const g=5*(me.bc.tool+1);awardCoins(g);ui();bmsg("Zombie defeated! +"+g+" coins")}}}
 bz=bz.filter(z=>z.hp>0)}
 function bInf(){const c=infc("blk");if(me.coins<c)return bmsg("∞ Master Pickaxe needs 🪙 "+fmt(c));me.coins-=c;(me.inf=me.inf||{}).blk=infl("blk")+1;persist();ui();bmsg("∞ Master Pickaxe is now level "+infl("blk")+"!")}
 function bHud(){const c=me.bc;$("bInf").textContent="∞ Lv "+infl("blk")+" · 🪙 "+fmt(infc("blk"));$("bI").innerHTML=`🪙 ${me.coins.toLocaleString()} · ${PICK[c.tool][0]} · ${bNight()?"🌙":"☀️"} ❤️${bhp}<br>`+HOT.map((id,i)=>`${i===bsel?"<b>":""}[${i+1}] ${BK[id][0]} ${c.inv[id]||0}${i===bsel?"</b>":""}`).join(" · ")+`<br>Ores: coal ${c.inv[4]||0}, iron ${c.inv[5]||0}, gold ${c.inv[6]||0}, diamond ${c.inv[7]||0}`+(bmsgT?`<br><span class="gold">${bmsgT}</span>`:"")}
@@ -1287,8 +1336,8 @@ let T=null,tRun=false,tW=0,tH=0,traf=0,tlast=0;
 function tsuUI(){const G=$("tGrid"),b=tb();G.innerHTML="";
 const card=(h,t,l,dis,fn)=>{const d=document.createElement("div"),k=document.createElement("button");d.className="card item";d.innerHTML=`<b>${h}</b><span class="mu">${t}</span>`;k.textContent=l;k.disabled=dis;k.onclick=()=>{fn();persist();ui();tsuUI()};d.appendChild(k);G.appendChild(d)};
 BR.forEach((r,i)=>{const p=Math.round(r[2]*600);card(r[1]+" "+r[0],`Owned ${b.own[i]} · earns ${r[2]} coins/s each`,"Buy · 🪙 "+p.toLocaleString(),tOwn()>=tCap()||me.coins<p,()=>{if(tOwn()<tCap()&&me.coins>=p){me.coins-=p;b.own[i]++}})});
-BR.forEach((r,i)=>{const sv=Math.round(r[2]*600*.4);card("💰 Sell "+r[1]+" "+r[0],"You own "+b.own[i]+". Sell one for 🪙 "+sv.toLocaleString()+" (40% of the buy price).","Sell one",b.own[i]<1,()=>{if(b.own[i]>0){b.own[i]--;me.coins+=sv}})});
-{const tot=b.own.reduce((a,n,i)=>a+Math.max(0,n-1)*Math.round(BR[i][2]*600*.4),0);card("💰 Sell all duplicates","Keep one of each, sell the rest.","Sell · 🪙 "+fmt(tot),tot<1,()=>{b.own.forEach((n,i)=>{if(n>1){me.coins+=(n-1)*Math.round(BR[i][2]*600*.4);b.own[i]=1}})})}
+BR.forEach((r,i)=>{const sv=Math.round(r[2]*600*.4);card("💰 Sell "+r[1]+" "+r[0],"You own "+b.own[i]+". Sell one for 🪙 "+sv.toLocaleString()+" (40% of the buy price).","Sell one",b.own[i]<1,()=>{if(b.own[i]>0){b.own[i]--;awardCoins(sv}})}));
+{const tot=b.own.reduce((a,n,i)=>a+Math.max(0,n-1)*Math.round(BR[i][2]*600*.4),0);card("💰 Sell all duplicates","Keep one of each, sell the rest.","Sell · 🪙 "+fmt(tot),tot<1,()=>{b.own.forEach((n,i)=>{if(n>1){awardCoins((n-1)*Math.round(BR[i][2]*600*.4));b.own[i]=1}})})}
 BR.slice(0,5).forEach((r,i)=>card("🔄 Merge "+r[1]+" x3","Combine 3 "+r[0]+" into 1 "+BR[i+1][0]+" "+BR[i+1][1],"Merge",b.own[i]<3,()=>{if(b.own[i]>=3){b.own[i]-=3;b.own[i+1]++}}));
 [["s","👟 Sneakers","+8% run speed per level",300,1.6,Infinity],["c","🎒 Carry","Carry +1 brainrot per level",1500,3,Infinity],["k","🏠 Base slots","+4 brainrot slots per level",500,1.8,Infinity]].forEach(([k,n,t,base,g,mx])=>{const l=b.up[k],p=Math.floor(base*Math.pow(g,l));
 card(n,t+" · level "+l+" (never ends)","Upgrade · 🪙 "+fmt(p),me.coins<p,()=>{if(l<mx&&me.coins>=p){me.coins-=p;b.up[k]++}})});
@@ -1305,7 +1354,7 @@ function tExit(){tRun=false;persist();show("tsu")}
 function tLoop(t){if(!tRun)return;traf=requestAnimationFrame(tLoop);const dt=Math.min((t-tlast)/16.67,2);tlast=t;tUpd(dt/60);tDraw()}
 function tUpd(s){const b=tb();T.t+=s;if(T.shake>0)T.shake-=s*30;
 T.x=clamp(T.x+(keys.r-keys.l)*(300+(keys.b?120:0))*(1+.08*soft(b.up.s))*s,20,MAPW);
-if(keys.s&&T.carry.length&&!T.sold){T.sold=1;let gs=0;for(const t of T.carry)gs+=Math.round(BR[t][2]*600*.4);me.coins+=gs;T.carry=[];T.msg="💰 Sold for 🪙 "+gs;ui();beep(880,.1)}if(!keys.s)T.sold=0;
+if(keys.s&&T.carry.length&&!T.sold){T.sold=1;let gs=0;for(const t of T.carry)gs+=Math.round(BR[t][2]*600*.4);awardCoins(gs);T.carry=[];T.msg="💰 Sold for 🪙 "+gs;ui();beep(880,.1)}if(!keys.s)T.sold=0;
 if(keys.j&&T.y<=0){T.vy=640;beep(520,.08)}
 T.vy-=1800*s;T.y=Math.max(0,T.y+T.vy*s);if(T.y===0&&T.vy<0)T.vy=0;if(T.inv>0)T.inv-=s;
 const inBun=BUN.some(q=>T.x>q-5&&T.x<q+105);T.safe=inBun;
@@ -1313,12 +1362,12 @@ for(const f of T.foes){f.x+=f.d*f.sp*s;if(Math.abs(f.x-f.x0)>160)f.d*=-1;
 if(T.inv<=0&&!inBun&&T.x>BASEW&&Math.abs(f.x-T.x)<26&&T.y<42){T.inv=1.2;T.carry=[];T.x=Math.max(20,T.x-110);T.msg="🤕 Bonked by a brainrot! Jump over them!";T.shake=10;beep(150,.2,"square")}}
 while(T.items.length<16){const x=BASEW+120+Math.random()*(MAPW-BASEW-200),f=(x-BASEW)/(MAPW-BASEW);T.items.push({x,t:Math.min(5,Math.floor(f*6*(.6+Math.random()*.7)))})}
 for(let i=T.items.length-1;i>=0;i--){const it=T.items[i];if(Math.abs(it.x-T.x)<32&&T.y<30&&T.carry.length<1+b.up.c){T.carry.push(it.t);T.items.splice(i,1);beep(660,.08)}}
-if(T.x<BASEW-30&&T.carry.length){let sold=0;for(const t of T.carry){if(tOwn()<tCap())b.own[t]++;else sold+=Math.round(BR[t][2]*60)}me.coins+=sold;T.msg=sold?"Base full! Sold for 🪙 "+sold:"Delivered! Income up.";T.carry=[];checkAch();ui()}
+if(T.x<BASEW-30&&T.carry.length){let sold=0;for(const t of T.carry){if(tOwn()<tCap())b.own[t]++;else sold+=Math.round(BR[t][2]*60)}awardCoins(sold);T.msg=sold?"Base full! Sold for 🪙 "+sold:"Delivered! Income up.";T.carry=[];checkAch();ui()}
 if(!T.wave){T.wt-=s;if(T.wt<=0){const mega=T.waves>2&&Math.random()<.25;T.wave={x:MAPW+300,th:mega?760:380,sp:430*(1+.06*T.waves)*(mega?.9:1)};T.waves++;T.msg=mega?"🌊🌊 MEGA WAVE! Find a bunker!":""}else if(T.wt<4)T.msg="🌊 WAVE INCOMING! Hide in a bunker or run home!"}
 else{const w=T.wave;w.x-=w.sp*s;
 if(T.x>BASEW&&T.x>w.x&&T.x<w.x+w.th&&!BUN.some(q=>T.x>q-5&&T.x<q+105)){T.carry=[];T.x=100;T.msg="💥 Wiped out! You dropped your brainrot.";T.shake=15;beep(110,.3,"sawtooth")}
 if(w.x+w.th<BASEW){T.wave=null;T.wt=14+Math.random()*8}}
-T.inc+=tInc()*s;if(T.inc>=1){const c=Math.floor(T.inc);me.coins+=c;T.inc-=c;ui()}
+T.inc+=tInc()*s;if(T.inc>=1){const c=Math.floor(T.inc);awardCoins(c);T.inc-=c;ui()}
 if(++T.n%600===0)persist()}
 function tDraw(){const W=tW,H=tH,gy=H*.72,cam=clamp(T.x-W*.35,0,MAPW-W+200);
 const g2=tx.createLinearGradient(0,0,0,gy);g2.addColorStop(0,"#0a2a5c");g2.addColorStop(.6,"#4aa3d8");g2.addColorStop(1,"#ffd9a0");tx.fillStyle=g2;tx.fillRect(0,0,W,H);
@@ -1376,7 +1425,7 @@ for(const a of g.ai){cx.fillStyle=a.col;cx.beginPath();cx.arc(x0+w*Math.min(1,a.
 cx.fillStyle="#55d8ff";cx.beginPath();cx.arc(x0+w*Math.min(1,g.rd/g.goal),y,9,0,6.3);cx.fill();cx.strokeStyle="#fff";cx.lineWidth=2;cx.stroke();
 cx.fillStyle="#fff";cx.font="bold 15px Arial";cx.fillText("P"+pos+" / "+(g.ai.length+1)+" · CPU: "+g.ai.map(a=>a.n).join(", "),x0,y+24)}
 function raceEnd(){playing=false;const pos=1+g.ai.filter(a=>a.d>=g.goal).length,rw=Math.floor([0,400,250,150,80][pos]*infm("sd")*(1+(me.stars||0)*.05)*(1+sk().coin));
-me.coins+=rw;me.runs++;runStats();ms().st.rc++;if(pos===1)me.srw=(me.srw||0)+1;checkAch();persist();ui();
+awardCoins(rw);me.runs++;runStats();ms().st.rc++;if(pos===1)me.srw=(me.srw||0)+1;checkAch();persist();ui();
 overlay(["","🥇 1ST PLACE!","🥈 2ND PLACE","🥉 3RD PLACE","4TH PLACE"][pos],`You finished the race!<br>Reward <b class="gold">+${rw.toLocaleString()}</b> coins`,"Race again",()=>start("race"),"Space Race: "+["","1st","2nd","3rd","4th"][pos])}
 function raceVsAI(){clearTimeout(srT);start("race")}
 function raceFind(){clearTimeout(srT);let n=0;const step=()=>{if(n<5){$("srStat").innerHTML="🔎 Searching for rivals"+".".repeat(n%3+1)+"<br><small class='mu'>"+n+" s</small>";n++;srT=setTimeout(step,1000)}
@@ -1442,8 +1491,8 @@ const f=pkg(),shot=Math.floor(Math.random()*6);let res,success=false;
 if(pkRole==="keeper"){
 pk.show=shot;
 const saved=shot===pkSel;
-if(saved){res="🧤 GREAT SAVE! You read the shot.";success=true;pk.saves++;me.coins+=Math.floor((35+Math.min(5,pk.saves)*8)*fmul()*infm("pen"))}
-else{res="⚽ GOAL! The striker found the other corner.";pk.streak=0}
+if(saved){res="🧤 GREAT SAVE! You read the shot.";success=true;pk.saves++;awardCoins(Math.floor((35+Math.min(5,pk.saves)*8)*fmul()*infm("pen"))}
+else{res="⚽ GOAL! The striker found the other corner.");pk.streak=0}
 $("pkBall").style.left=((shot%3+.5)/3*100)+"%";$("pkBall").style.top=((Math.floor(shot/3)+.5)/2*100)+"%";
 }else{
 const lo=Math.max(.05,.6-.012*Math.min(f.b,40)),hi=Math.min(.97,.9+.01*f.b),p=pk.p,pw=p>=lo&&p<=hi;
@@ -1452,7 +1501,7 @@ else if(p>hi+.08)res="Over the bar!";
 else if(shot===pkSel)res=(pw&&Math.random()<Math.min(.95,.12+.04*f.p))?"GOAL!":"The keeper saves it!";
 else res=(pw||Math.random()<.5)?"GOAL!":"Off the post!";
 $("pkBall").style.left=((pkSel%3+.5)/3*100)+"%";$("pkBall").style.top=((Math.floor(pkSel/3)+.5)/2*100)+"%";
-if(res==="GOAL!"){success=true;pk.goals++;pk.streak++;const c=Math.floor((25+Math.min(5,pk.streak-1)*10)*fmul()*infm("pen"));me.coins+=c;res="⚽ GOAL! +"+c+" coins"+(pk.streak>1?" (streak x"+pk.streak+")":"")}
+if(res==="GOAL!"){success=true;pk.goals++;pk.streak++;const c=Math.floor((25+Math.min(5,pk.streak-1)*10)*fmul()*infm("pen"));awardCoins(c);res="⚽ GOAL! +"+c+" coins"+(pk.streak>1?" (streak x"+pk.streak+")":"")}
 else pk.streak=0;
 }
 if(pkRole==="keeper"&&success)$("pkMsg").textContent=res+" Coins earned!";
@@ -1460,8 +1509,8 @@ else $("pkMsg").textContent=res;
 pk.n++;
 if(pk.n>=5){
 pk.live=false;f.best=Math.max(f.best,pkRole==="keeper"?pk.saves:pk.goals);
-if(pkRole==="striker"){f.goals+=pk.goals;if(pk.goals===5){me.coins+=100;$("pkMsg").textContent+=" · PERFECT ROUND! +100 bonus"}$("pkMsg").textContent+=" · Round over: "+pk.goals+"/5 goals."}
-else{f.saves=(f.saves||0)+pk.saves;if(pk.saves===5){me.coins+=100;$("pkMsg").textContent+=" · CLEAN SHEET! +100 bonus"}$("pkMsg").textContent+=" · Final saves: "+pk.saves+"/5."}
+if(pkRole==="striker"){f.goals+=pk.goals;if(pk.goals===5){awardCoins(100);$("pkMsg").textContent+=" · PERFECT ROUND! +100 bonus"}$("pkMsg").textContent+=" · Round over: "+pk.goals+"/5 goals."}
+else{f.saves=(f.saves||0)+pk.saves;if(pk.saves===5){awardCoins(100);$("pkMsg").textContent+=" · CLEAN SHEET! +100 bonus"}$("pkMsg").textContent+=" · Final saves: "+pk.saves+"/5."}
 $("pkMsg").textContent+=" Choose New round to play again."
 }
 checkAch();persist();ui();penUI();
@@ -1472,10 +1521,10 @@ const CROPS=[["Carrot","🥕",30,12,4],["Wheat","🌾",90,40,12],["Berry","🍓"
 const fg=()=>me.farm=me.farm||{plots:Array(6).fill(null),lv:0,sel:0},fdur=c=>CROPS[c][2]*1000*Math.max(.05,Math.pow(.92,fg().lv)),fmul=()=>(1+sk().coin)*(1+.25*lv("Coin Multiplier"))*(1+.05*(me.stars||0));
 function seeds(){const f=fg(),R2=$("fSeeds");R2.innerHTML="";CROPS.forEach((c,i)=>{const b=document.createElement("button");b.className=i===f.sel?"":"sec";b.textContent=c[1]+" "+c[0]+" · 🪙 "+c[4];b.onclick=()=>{f.sel=i;seeds()};R2.appendChild(b)})}
 function ready(p){return p&&Date.now()>=p.t+fdur(p.c)}
-function harvest(i){const f=fg(),p=f.plots[i];if(!ready(p))return 0;const g=Math.floor(CROPS[p.c][3]*fmul()*infm("farm"));me.coins+=g;f.plots[i]=null;return g}
+function harvest(i){const f=fg(),p=f.plots[i];if(!ready(p))return 0;const g=Math.floor(CROPS[p.c][3]*fmul()*infm("farm"));awardCoins(g);f.plots[i]=null;return g}
 function plant(i){const f=fg(),c=CROPS[f.sel][4];if(f.plots[i]||me.coins<c)return false;me.coins-=c;f.plots[i]={c:f.sel,t:Date.now()};return true}
 function fdone(){checkAch();persist();ui();farmUI()}
-function collectEggs(){const f=fg(),h=f.hens||0,n=Math.min(Math.floor((Date.now()-(f.eggT||Date.now()))/60000*h),h*30);me.coins+=Math.floor(n*8*fmul()*infm("farm"));f.eggT=Date.now()}
+function collectEggs(){const f=fg(),h=f.hens||0,n=Math.min(Math.floor((Date.now()-(f.eggT||Date.now()))/60000*h),h*30);awardCoins(Math.floor(n*8*fmul()*infm("farm")));f.eggT=Date.now()}
 function farmAll(){const f=fg();f.plots.forEach((_,i)=>harvest(i));fdone()}
 function plantAll(){fg().plots.forEach((_,i)=>plant(i));fdone()}
 function farmUI(){const f=fg(),P=$("fPlots"),now=Date.now();
@@ -1498,7 +1547,7 @@ function fmsg(t,btn,cls){$("fScene").className="fsc "+(cls==="sec"?"wait":cls===
 function fishBtn(){const f=fig();
 if(fSt===0){fSt=1;f.bt=f.bait>0?(f.bait--,1):0;fmsg("Waiting for a bite…","⏳ Waiting…","sec");fT=setTimeout(()=>{fSt=2;fmsg("Bite! Reel in now!","🎣 REEL IN!","red");fT=setTimeout(()=>{fSt=0;fmsg("It got away…","🎣 Cast","")},900+f.rod*120)},1500+Math.random()*3000)}
 else if(fSt===2){clearTimeout(fT);fSt=0;const pool=FISH.filter(x=>x[4]<=f.rod),w=pool.map(x=>x[2]*(x[4]?(1+.3*f.rod)*(f.bt?2:1):1));let r=Math.random()*w.reduce((a,b)=>a+b,0),i=0;while(i<pool.length-1&&(r-=w[i])>0)i++;
-const x=pool[i],g=Math.floor(x[3]*fmul()*infm("fish")*(1+.05*Math.max(0,f.rod-6)));me.coins+=g;f.caught[x[0]]=(f.caught[x[0]]||0)+1;fmsg(`Caught ${x[1]} ${x[0]}! +🪙 ${g}`,"🎣 Cast","");checkAch();persist();ui();fishUI()}
+const x=pool[i],g=Math.floor(x[3]*fmul()*infm("fish")*(1+.05*Math.max(0,f.rod-6)));awardCoins(g);f.caught[x[0]]=(f.caught[x[0]]||0)+1;fmsg(`Caught ${x[1]} ${x[0]}! +🪙 ${g}`,"🎣 Cast","");checkAch();persist();ui();fishUI()}
 else{clearTimeout(fT);fSt=0;fmsg("Too early! You scared it away.","🎣 Cast","")}}
 function fishUI(){const f=fig();$("fSt2").textContent="🪙 "+me.coins.toLocaleString()+" · rod level "+f.rod;
 $("fLog").textContent=FISH.map(x=>f.caught[x[0]]?x[1]+" "+x[0]+" ×"+f.caught[x[0]]:"").filter(Boolean).join(" ");
@@ -1515,7 +1564,7 @@ const c=$("pfC").getContext("2d"),mx=Math.max(1,...h);c.clearRect(0,0,600,160);c
 const DL=[["Topsoil",0,1,0.2,"#8b5a2b",0],["Clay",50,2,0.4,"#b5651d",150],["Stone",200,4,0.8,"#7d7f87",400],["Granite",800,8,1.6,"#8f7f96",1000],["Magma",2500,16,3.2,"#d9482b",2500],["Mantle",7000,32,6.4,"#b3261e",6000],["Outer Core",20000,64,12.8,"#f2a900",15000],["Inner Core",50000,128,25.6,"#ffe58a",40000]];
 const CORE=1e5,DUP={S:["⛏️ Shovel","Dig power x1.3 per level",60,1.5],B:["🎒 Backpack","Carry capacity x1.3 per level",80,1.5],D:["🔍 Detector","+20% ore value per level",120,1.6],A:["🤖 Auto drill","Digs for you, every second",320,1.6],C:["❄️ Cooling","Dig faster in the hot deep layers (needed from Magma down)",150,1.7]};
 const TOOLS=[["Wooden pickaxe",0,0],["Iron pickaxe",300,.05],["Gold pickaxe",2000,.12],["Diamond pickaxe",10000,.25],["Void pickaxe",50000,.5]],RARE=["Amber","Fossil","Crystal","Geode","Magma gem","Mantle diamond","Core pearl","Star shard"];
-const dg=()=>{const d=me.dig=me.dig||{d:0,max:0,frac:0,bag:0,bv:0,u:{S:0,B:0,D:0,A:0,C:0},lr:[0],rb:0,core:0,coreDone:0,auto:0};if(d.cash){me.coins+=Math.min(25000,Math.floor(d.cash/50));delete d.cash;delete d.tr}d.u.C=d.u.C||0;d.col=d.col||[];d.tool=d.tool||0;if(d.ne==null)d.ne=60;return d};
+const dg=()=>{const d=me.dig=me.dig||{d:0,max:0,frac:0,bag:0,bv:0,u:{S:0,B:0,D:0,A:0,C:0},lr:[0],rb:0,core:0,coreDone:0,auto:0};if(d.cash){awardCoins(Math.min(25000,Math.floor(d.cash/50)));delete d.cash;delete d.tr}d.u.C=d.u.C||0;d.col=d.col||[];d.tool=d.tool||0;if(d.ne==null)d.ne=60;return d};
 const dl=d=>{let i=0;while(i+1<DL.length&&d>=DL[i+1][1])i++;return i};
 const pos=d=>Math.log10(1+d)/Math.log10(1+CORE)*100;
 const fmt=n=>{n=Math.floor(n);if(!isFinite(n))return"∞";if(n>=1e36)return n.toExponential(2);for(const[v,x]of[[1e33,"Dc"],[1e30,"No"],[1e27,"Oc"],[1e24,"Sp"],[1e21,"Sx"],[1e18,"Qi"],[1e15,"Qa"],[1e12,"T"],[1e9,"B"],[1e6,"M"]])if(n>=v)return(n/v).toFixed(2)+x;return n.toLocaleString()};
@@ -1526,18 +1575,18 @@ let dMt=0,dRef={},dTick=0,dHold=0,dN=0;
 function dmsg(t){$("dMsg").textContent=t;clearTimeout(dMt);dMt=setTimeout(()=>$("dMsg").textContent="",4000)}
 const dheat=li=>{const r=Math.max(0,(li-3)*2),c=dg().u.C||0;return r?Math.min(1,.4+.6*c/r):1};
 function cave(d,li,L){const r=Math.random();
-if(r<.3){const v=dcap()*L[3]*3*dsell();me.coins+=Math.floor(v);dmsg("💎 Gem vein! +"+fmt(v)+" coins");ui()}
-else if(r<.5){const c=Math.floor((30+Math.random()*60)*(1+li*3));me.coins+=c;dmsg("📦 Buried chest! +"+c+" coins");ui()}
+if(r<.3){const v=dcap()*L[3]*3*dsell();awardCoins(Math.floor(v));dmsg("💎 Gem vein! +"+fmt(v)+" coins");ui()}
+else if(r<.5){const c=Math.floor((30+Math.random()*60)*(1+li*3));awardCoins(c);dmsg("📦 Buried chest! +"+c+" coins");ui()}
 else if(r<.7&&li>=3){d.stun=Date.now()+3000;dmsg("🌋 Lava pocket! Digging blocked for 3 seconds.")}
-else if(!d.col.includes(li)){d.col.push(li);const c=100*(li+1)*(li+1);me.coins+=c;checkAch();dmsg("✨ Rare find: "+RARE[li]+"! +"+c+" coins and +2% ore value forever.");ui()}
-else{const c=20*(li+1);me.coins+=c;dmsg("🪙 Loose coins! +"+c);ui()}}
-function sellOre(){const d=dg(),t=d.bv*dsell()+(d.frac||0),c=Math.floor(t);d.frac=t-c;me.coins+=c;d.bag=0;d.bv=0;if(c>0){checkAch();ui()}}
+else if(!d.col.includes(li)){d.col.push(li);const c=100*(li+1)*(li+1);awardCoins(c);checkAch();dmsg("✨ Rare find: "+RARE[li]+"! +"+c+" coins and +2% ore value forever.");ui()}
+else{const c=20*(li+1);awardCoins(c);dmsg("🪙 Loose coins! +"+c);ui()}}
+function sellOre(){const d=dg(),t=d.bv*dsell()+(d.frac||0),c=Math.floor(t);d.frac=t-c;awardCoins(c);d.bag=0;d.bv=0;if(c>0){checkAch();ui()}}
 function digBy(m){
 const d=dg();if(d.d>=CORE||Date.now()<(d.stun||0))return;
 if(d.bag>=dcap()-1e-9){if(!d.auto)return dmsg("Bag full! Sell your ore.");sellOre()}
 const L=DL[dl(d.d)],add=Math.min(m*dheat(dl(d.d))/L[2],dcap()-d.bag);d.bag+=add;d.bv+=add*L[3];d.d+=add;d.max=Math.max(d.max,d.d);ms().st.dg+=add;if((d.ne-=add)<=0){d.ne=40+Math.random()*80;cave(d,dl(d.d),L)}
-for(let i=1;i<=dl(d.d);i++)if(!d.lr.includes(i)){d.lr.push(i);me.coins+=DL[i][5];dmsg("New layer: "+DL[i][0]+"! +"+DL[i][5].toLocaleString()+" coins");ui()}
-if(d.d>=CORE){d.d=CORE;d.core=1;if(!d.coreDone){d.coreDone=1;me.coins+=100000;const t=me.tts=me.tts||["Rookie"];if(!t.includes("Core Digger"))t.push("Core Digger");dmsg("YOU REACHED THE CORE! +100,000 coins and the Core Digger title.")}checkAch();persist();ui()}}
+for(let i=1;i<=dl(d.d);i++)if(!d.lr.includes(i)){d.lr.push(i);awardCoins(DL[i][5]);dmsg("New layer: "+DL[i][0]+"! +"+DL[i][5].toLocaleString()+" coins");ui()}
+if(d.d>=CORE){d.d=CORE;d.core=1;if(!d.coreDone){d.coreDone=1;awardCoins(100000);const t=me.tts=me.tts||["Rookie"];if(!t.includes("Core Digger"))t.push("Core Digger");dmsg("YOU REACHED THE CORE! +100,000 coins and the Core Digger title.")}checkAch();persist();ui()}}
 let dynT=0;function dynamite(){if(Date.now()<dynT)return dmsg("Dynamite is recharging…");if(me.coins<50)return dmsg("You need 50 coins.");me.coins-=50;dynT=Date.now()+8000;digBy(dpw()*20);beep(90,.3,"sawtooth");ui();digUI();dmsg("💥 BOOM! 20 digs in one go.")}
 function digFx(){const B=$("dBtn"),col=DL[dl(dg().d)][4];for(let k=0;k<6;k++){const i=document.createElement("i");i.className="chip";i.style.cssText="--c:"+col+";--dx:"+((Math.random()-.5)*160|0)+"px;--dy:"+((Math.random()-.8)*120|0)+"px";B.appendChild(i);setTimeout(()=>i.remove(),650)}}
 function digClick(){digFx();digBy(dpw());if(++dN%3===0)beep(150+Math.random()*60,.05,"square")}
