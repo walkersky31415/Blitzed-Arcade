@@ -62,6 +62,78 @@ Deno.serve(async (req: Request) => {
     ? new URL(req.url).searchParams.get("action") || "profile"
     : String(payload.action || "");
 
+  if (action === "admin_status") {
+    const { data, error } = await admin.rpc("is_arcade_coin_admin", { p_user_id: user.id });
+    if (error) {
+      console.error("Admin status lookup failed", error.message);
+      return json({ error: "Could not verify admin permissions" }, 500);
+    }
+    return json({ is_admin: data === true });
+  }
+
+  if (action === "admin_players" || action === "admin_adjust_coins") {
+    const { data: allowed, error: permissionError } = await admin.rpc(
+      "is_arcade_coin_admin",
+      { p_user_id: user.id },
+    );
+    if (permissionError || allowed !== true) {
+      return json({ error: "Admin permission required" }, 403);
+    }
+
+    if (action === "admin_players") {
+      const search = typeof payload.search === "string" ? payload.search.trim().slice(0, 60) : "";
+      let playersQuery = admin.from("profiles")
+        .select("id, username, coins")
+        .order("username", { ascending: true })
+        .limit(100);
+      if (search) playersQuery = playersQuery.ilike("username", `%${search.replace(/[,%_]/g, "")}%`);
+      const { data: players, error: playersError } = await playersQuery;
+      if (playersError) {
+        console.error("Admin player lookup failed", playersError.message);
+        return json({ error: "Could not load player accounts" }, 500);
+      }
+      const ids = (players || []).map((p) => p.id);
+      const { data: wallets, error: walletsError } = ids.length
+        ? await admin.from("arcade_wallets").select("user_id, balance").in("user_id", ids)
+        : { data: [], error: null };
+      if (walletsError) {
+        console.error("Admin wallet lookup failed", walletsError.message);
+        return json({ error: "Could not load player balances" }, 500);
+      }
+      const balances = new Map((wallets || []).map((w) => [w.user_id, Number(w.balance)]));
+      return json({
+        players: (players || []).map((p) => ({
+          user_id: p.id,
+          username: p.username || "Pilot",
+          balance: balances.get(p.id) ?? Number(p.coins || 0),
+        })),
+      });
+    }
+
+    const targetUserId = typeof payload.target_user_id === "string" ? payload.target_user_id : "";
+    const requestId = typeof payload.request_id === "string" ? payload.request_id : "";
+    const delta = Number(payload.delta);
+    const reason = typeof payload.reason === "string" ? payload.reason.trim() : "";
+    if (!UUID_RE.test(targetUserId) || !UUID_RE.test(requestId) ||
+        !Number.isSafeInteger(delta) || delta === 0 || Math.abs(delta) > 1000000 ||
+        reason.length < 3 || reason.length > 160) {
+      return json({ error: "Provide a player, a coin adjustment from 1 to 1,000,000, and a 3–160 character reason" }, 400);
+    }
+    const { data, error } = await admin.rpc("admin_adjust_arcade_coins", {
+      p_actor_user_id: user.id,
+      p_target_user_id: targetUserId,
+      p_delta: delta,
+      p_reason: reason,
+      p_request_id: requestId,
+    });
+    if (error) {
+      console.error("Admin coin adjustment failed", error.message);
+      return json({ error: "Coin adjustment could not be completed" }, 500);
+    }
+    if (!data?.success) return json({ error: data?.error || "Coin adjustment declined" }, 409);
+    return json(data);
+  }
+
   if (action === "profile") {
     const [{ data: profile, error: profileError }, { data: wallet, error: walletError }] = await Promise.all([
       admin.from("profiles").select("id, username, coins, level, is_admin").eq("id", user.id).maybeSingle(),
