@@ -401,8 +401,8 @@ input::placeholder,textarea::placeholder{color:#91a7c9}
 <section id="s_ach" class="scr page"><div class="hero"><h1 style="font-size:44px">🏅 ACHIEVEMENTS</h1></div>
 <div class="grid" id="achGrid"></div><br><button class="sec" onclick="show('menu')">← Back</button></section>
 
-<section id="s_admin" class="scr page"><div class="hero"><h1 style="font-size:44px">🛡️ ADMIN</h1><p>Manage player accounts stored on this device.</p></div>
-<div class="card" id="admList"></div><br><button class="sec" onclick="show('menu')">← Back</button></section>
+<section id="s_admin" class="scr page"><div class="hero"><h1 style="font-size:44px">🛡️ SERVER ADMIN</h1><p>Manage coin balances for players across the server.</p></div>
+<div class="card col"><p class="mu">Changes are recorded in the server audit log. Each adjustment is limited to 1,000,000 coins. Removals cannot make a balance negative.</p><input id="admSearch" type="search" placeholder="Search player names…" aria-label="Search player names" oninput="filterAdminPlayers()"><p id="admStatus" class="mu">Loading server player list…</p><div id="admList" class="col"></div></div><br><button class="sec" onclick="show('menu')">← Back</button></section>
 
 <section id="s_mini" class="scr page"><div class="hero"><h1 style="font-size:44px">🧠 MINIGAMES</h1><p>One round at a time for quick coins. 5 rounds of each game per day.</p></div>
 <h2 style="margin:18px 0 10px;color:#ffcf70">⚡ QUICK SKILL CHALLENGES</h2><div class="grid"><div class="card item"><b>🔢 Maths</b><span id="qmL" class="mu"></span><button id="qmB" onclick="quiz('m')">Play</button></div>
@@ -744,7 +744,7 @@ const soft=l=>l<=10?l:10+Math.sqrt(l-10)*2.5,rawl=n=>me.up[n]||0,lv=n=>soft(rawl
 function need(){if(!me){me=def("Guest","");me.guest=true;me.coins=5000}}
 function checkAch(){for(const[n,[,f,r]]of Object.entries(AC))if(f(me)&&!me.ach.includes(n)){me.ach.push(n);awardCoins(r||0);}}
 function persist(){
-  if(!me||me.guest||me.admin)return;
+  if(!me||me.guest)return;
   if(cloudUserId&&Number.isFinite(serverWalletBalance))me.coins=serverWalletBalance;
   save();
   if(!cloudUserId)return;
@@ -846,6 +846,10 @@ async function completeCloudSignIn(user){
     loadServerWallet(),
     loadServerInventory()
   ]);
+  // Admin checks are optional for normal sign-in while the matching server migration deploys.
+  let adminStatus={is_admin:false};
+  try{adminStatus=await arcadeServer("admin_status");}
+  catch(err){console.warn("Server admin status is not available yet:",err);}
   const stored=cloudSave&&cloudSave.player&&typeof cloudSave.player==="object"?cloudSave.player:null;
   const player=stored||def(profile?.username||user.user_metadata?.username||user.email?.split("@")[0]||"Pilot","");
   player.email=user.email||"";
@@ -862,8 +866,8 @@ async function completeCloudSignIn(user){
     }
   }
   player.level=Number(player.level??profile?.level??1);
-  // Admin access is deliberately not granted by browser-side email or password checks.
-  player.admin=false;
+  // Admin access comes only from the server-side allowlist; never trust saved browser data.
+  player.admin=adminStatus?.is_admin===true;
   cloudUserId=user.id;
   me=player;
   db.cur=user.email||user.id;
@@ -924,18 +928,47 @@ async function logout(){
   if(cloudSaveTimer){clearTimeout(cloudSaveTimer);cloudSaveTimer=null}
   cloudUserId=null;serverOwnedItems=[];serverWalletBalance=null;me=null;db.cur=null;save();show("menu");
 }
-function admin(){
-const b=$("admList");b.innerHTML=Object.keys(db.users).length?"":`<p class="mu">No player accounts on this device yet.</p>`;
-for(const[k,p]of Object.entries(db.users)){
-const r=document.createElement("div");r.className="lb";r.style.gridTemplateColumns="1fr 110px auto";
-r.innerHTML=`<span>${esc(p.name)}<br><small class="mu">${esc(p.email)} · 🪙 ${p.coins} · best ${p.best}</small></span><input type="number" min="1" value="100" title="Amount" aria-label="Amount">`;
-const w=document.createElement("div"),s=document.createElement("button"),m=document.createElement("button"),d=document.createElement("button");
-w.className="row";s.textContent="Add";s.className="grn";m.textContent="Remove";m.className="sec";d.className="red";d.textContent="Delete";
-const amt=()=>Math.max(0,Math.floor(Number(r.querySelector("input").value)||0));
-s.onclick=()=>{if(!me.admin)return;p.coins+=amt();save();admin()};
-m.onclick=()=>{if(!me.admin)return;p.coins=Math.max(0,p.coins-amt());save();admin()};
-d.onclick=()=>{if(!me.admin)return;if(d.dataset.a){delete db.users[k];save();admin()}else{d.dataset.a=1;d.textContent="Confirm?"}};
-w.append(s,m,d);r.appendChild(w);b.appendChild(r)}}
+let adminPlayersCache = [];
+async function admin(){
+  const list=$("admList"), status=$("admStatus");
+  if(!cloudUserId || !me?.admin){ status.textContent="Server admin permission is required."; list.innerHTML=""; return; }
+  status.textContent="Loading server player list…"; list.innerHTML="";
+  try{
+    const data=await arcadeServer("admin_players");
+    adminPlayersCache=Array.isArray(data.players)?data.players:[];
+    status.textContent=adminPlayersCache.length?"Showing up to 100 player accounts. Search by pilot name.":"No player accounts found.";
+    for(const player of adminPlayersCache){
+      const row=document.createElement("div"); row.className="card col";
+      row.dataset.search=(player.username+" "+player.user_id).toLowerCase();
+      const heading=document.createElement("div");
+      heading.innerHTML="<b>"+esc(player.username)+"</b><br><small class=\"mu\">Account: "+esc(player.user_id.slice(0,8))+"… · Current balance: 🪙 "+Number(player.balance).toLocaleString()+"</small>";
+      const amount=document.createElement("input"); amount.type="number"; amount.min="1"; amount.max="1000000"; amount.step="1"; amount.value="100"; amount.setAttribute("aria-label","Coin adjustment amount");
+      const reason=document.createElement("input"); reason.type="text"; reason.maxLength=160; reason.value="Player support adjustment"; reason.placeholder="Reason for adjustment (required)"; reason.setAttribute("aria-label","Reason for coin adjustment");
+      const controls=document.createElement("div"); controls.className="row";
+      const add=document.createElement("button"); add.className="grn"; add.textContent="Add coins";
+      const remove=document.createElement("button"); remove.className="red"; remove.textContent="Remove coins";
+      const apply=async(direction)=>{
+        const value=Number(amount.value), why=reason.value.trim();
+        if(!Number.isSafeInteger(value)||value<1||value>1000000){hint("Enter an amount from 1 to 1,000,000.");return;}
+        if(why.length<3||why.length>160){hint("Enter a reason (3–160 characters).");return;}
+        if(direction<0&&!confirm("Remove "+value.toLocaleString()+" coins from "+player.username+"? This cannot be undone here."))return;
+        add.disabled=true; remove.disabled=true;
+        try{
+          const result=await arcadeServer("admin_adjust_coins",{target_user_id:player.user_id,delta:direction*value,reason:why,request_id:crypto.randomUUID()});
+          hint("Updated "+player.username+": new balance "+Number(result.balance).toLocaleString()+" coins.");
+          await admin();
+        }catch(err){hint(err.message||"Coin adjustment failed.");add.disabled=false;remove.disabled=false;}
+      };
+      add.addEventListener("click",()=>apply(1)); remove.addEventListener("click",()=>apply(-1));
+      controls.append(add,remove); row.append(heading,amount,reason,controls); list.append(row);
+    }
+    filterAdminPlayers();
+  }catch(err){status.textContent=err.message||"Could not load server players.";list.innerHTML="";}
+}
+function filterAdminPlayers(){
+  const query=($("admSearch")?.value||"").trim().toLowerCase();
+  $("admList")?.querySelectorAll("[data-search]").forEach(row=>{row.hidden=!row.dataset.search.includes(query);});
+}
 
 /* ---------- shop / achievements / leaderboard ---------- */
 function done(){checkAch();persist();ui();shop()}
