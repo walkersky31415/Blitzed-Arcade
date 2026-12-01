@@ -88,6 +88,16 @@ Deno.serve(async (req: Request) => {
     return json({ wallet, transactions: transactions || [] });
   }
 
+  if (action === "inventory") {
+    const { data, error } = await admin.from("arcade_inventory")
+      .select("item_id, acquired_at").eq("user_id", user.id).order("acquired_at", { ascending: true });
+    if (error) {
+      console.error("Inventory lookup failed", error.message);
+      return json({ error: "Could not load inventory" }, 500);
+    }
+    return json({ items: data || [] });
+  }
+
   if (action === "shop_catalog") {
     const { data, error } = await admin.from("arcade_shop_catalog")
       .select("item_id, display_name, category, price").eq("active", true)
