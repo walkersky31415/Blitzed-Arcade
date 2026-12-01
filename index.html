@@ -383,7 +383,7 @@ input::placeholder,textarea::placeholder{color:#91a7c9}
 <div id="f1" class="col">
 <h2>Log in or create an account</h2>
 <input id="le" type="email" placeholder="Email" autocomplete="username">
-<input id="lp" type="password" placeholder="Password (4+ characters)" autocomplete="current-password">
+<input id="lp" type="password" placeholder="Password (8+ characters)" autocomplete="current-password">
 <button onclick="auth(false)">Log in</button>
 <input id="ln" placeholder="Pilot name (new accounts only)" maxlength="16">
 <button class="grn" onclick="auth(true)">Create account</button>
@@ -790,7 +790,7 @@ async function auth(create){
   const e=$("le").value.trim().toLowerCase();
   const p=$("lp").value;
   const n=$("ln").value.trim();
-  if(!/^\\S+@\\S+\\.\\S+$/.test(e)||p.length<8){
+  if(!/^\S+@\S+\.\S+$/.test(e)||p.length<8){
     return say("Enter a valid email and a password of at least 8 characters.");
   }
   if(create){
