@@ -747,11 +747,38 @@ function fin(){$("lp").value="";show("menu")}
 
 let cloudUserId=null;
 let cloudSaveTimer=null;
+let serverOwnedItems=[];
 
 async function loadCloudProfile(user){
   const {data,error}=await supabaseClient.functions.invoke("Blitzed-Arcade",{method:"GET"});
   if(error) throw error;
   return data?.profile||null;
+}
+
+async function arcadeServer(action, payload={}){
+  const {data,error}=await supabaseClient.functions.invoke("Blitzed-Arcade",{
+    body:{action,...payload}
+  });
+  if(error) throw error;
+  if(data?.error) throw new Error(data.error);
+  return data;
+}
+
+async function loadServerWallet(){
+  const data=await arcadeServer("wallet");
+  return Number(data?.wallet?.balance||0);
+}
+
+async function loadServerInventory(){
+  const data=await arcadeServer("inventory");
+  return Array.isArray(data?.items)?data.items.map(x=>x.item_id):[];
+}
+
+async function buyServerSkin(name){
+  return arcadeServer("purchase_item",{
+    item_id:"skin_"+name.toLowerCase(),
+    request_id:crypto.randomUUID()
+  });
 }
 
 async function loadCloudSave(user){
@@ -765,15 +792,26 @@ async function loadCloudSave(user){
 }
 
 async function completeCloudSignIn(user){
-  const [profile,cloudSave]=await Promise.all([
+  const [profile,cloudSave,walletBalance,serverInventory]=await Promise.all([
     loadCloudProfile(user),
-    loadCloudSave(user)
+    loadCloudSave(user),
+    loadServerWallet(),
+    loadServerInventory()
   ]);
   const stored=cloudSave&&cloudSave.player&&typeof cloudSave.player==="object"?cloudSave.player:null;
   const player=stored||def(profile?.username||user.user_metadata?.username||user.email?.split("@")[0]||"Pilot","");
   player.email=user.email||"";
   player.name=profile?.username||player.name||user.user_metadata?.username||"Pilot";
-  player.coins=Number(player.coins??profile?.coins??100);
+  // Wallet and inventory are server-owned; never restore their values from browser save JSON.
+  player.coins=walletBalance;
+  serverOwnedItems=serverInventory;
+  player.skins=Array.isArray(player.skins)?player.skins:[];
+  for(const itemId of serverInventory){
+    if(itemId.startsWith("skin_")){
+      const skin=itemId.slice(5).toUpperCase();
+      if(SK[skin]&&!player.skins.includes(skin))player.skins.push(skin);
+    }
+  }
   player.level=Number(player.level??profile?.level??1);
   // Admin access is deliberately not granted by browser-side email or password checks.
   player.admin=false;
@@ -835,7 +873,7 @@ async function restoreCloudSession(){
 async function logout(){
   try{await supabaseClient.auth.signOut()}catch(err){console.warn("Sign-out issue:",err)}
   if(cloudSaveTimer){clearTimeout(cloudSaveTimer);cloudSaveTimer=null}
-  cloudUserId=null;me=null;db.cur=null;save();show("menu");
+  cloudUserId=null;serverOwnedItems=[];me=null;db.cur=null;save();show("menu");
 }
 function admin(){
 const b=$("admList");b.innerHTML=Object.keys(db.users).length?"":`<p class="mu">No player accounts on this device yet.</p>`;
@@ -854,12 +892,34 @@ w.append(s,m,d);r.appendChild(w);b.appendChild(r)}}
 function done(){checkAch();persist();ui();shop()}
 function shop(){
 const g=$("shopGrid");g.innerHTML="";
-$("shopNote").textContent=me.guest?"Guest mode: you start with 5,000 coins to test. Purchases aren't saved.":"Spend coins on skins and upgrades.";
+$("shopNote").textContent=me.guest?"Guest mode: you start with 5,000 coins to test. Purchases aren't saved.":cloudUserId?"Account shop: skin purchases use your server wallet. Other game rewards and upgrades are not yet server-verified.":"Spend coins on skins and upgrades.";
 for(const[n,[p,c,k]]of Object.entries(SK)){
-const own=me.skins.includes(n),sel=me.skin===n,d=document.createElement("div");d.className="card item";
+const own=cloudUserId&&p>0?serverOwnedItems.includes("skin_"+n.toLowerCase()):me.skins.includes(n),sel=me.skin===n,d=document.createElement("div");d.className="card item";
 d.innerHTML=`<div class="sw" style="background:${c};box-shadow:0 0 24px ${c}">🚀</div><b>${n}</b><small class="mu">${perk(k)}<br>⚡ Ability: ${(AB[n]||[""])[0]}</small><span class="gold">${own?(sel?"Equipped":"Owned"):p===Infinity?"Reward: beat "+(n==="TITAN"?"Boss IV":"Boss II"):"🪙 "+p}</span>`;
 const b=document.createElement("button");b.textContent=own?(sel?"Selected":"Select"):"Buy";b.disabled=sel||(!own&&me.coins<p);
-b.addEventListener("click",()=>{if(!own){if(me.coins<p)return;me.coins-=p;me.skins.push(n)}me.skin=n;done()});
+b.addEventListener("click",async()=>{
+  if(own){me.skin=n;done();return}
+  if(me.coins<p)return;
+  if(cloudUserId&&p>0){
+    if(!Number.isFinite(p))return;
+    b.disabled=true;b.textContent="Processing…";
+    try{
+      const result=await buyServerSkin(n);
+      me.coins=Number(result.balance);
+      if(!serverOwnedItems.includes("skin_"+n.toLowerCase()))serverOwnedItems.push("skin_"+n.toLowerCase());
+      if(!me.skins.includes(n))me.skins.push(n);
+      me.skin=n;
+      done();
+      hint(n+" purchased and saved to your account.");
+    }catch(err){
+      console.error("Server skin purchase failed:",err);
+      hint(err.message||"Purchase failed. Your coins were not changed.");
+      b.disabled=false;b.textContent="Buy";
+    }
+    return;
+  }
+  me.coins-=p;me.skins.push(n);me.skin=n;done();
+});
 d.appendChild(b);g.appendChild(d)}
 for(const[n,[p,t]]of Object.entries(UP)){
 const l=rawl(n),cost=Math.floor(p*(l+1)*(l>=5?3:1)*(l>=10?Math.pow(1.6,l-9):1)),max=false,d=document.createElement("div");d.className="card item";
