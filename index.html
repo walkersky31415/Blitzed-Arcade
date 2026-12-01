@@ -395,7 +395,7 @@ input::placeholder,textarea::placeholder{color:#91a7c9}
 <section id="s_shop" class="scr page"><div class="hero"><h1 style="font-size:44px">🛒 SHOP</h1><p id="shopNote"></p></div>
 <div class="grid" id="shopGrid"></div><br><button class="sec" onclick="show('menu')">← Back</button></section>
 
-<section id="s_board" class="scr page"><div class="hero"><h1 style="font-size:44px">🏆 LEADERBOARD</h1><p>Ranked by best single-run score on this device.</p></div>
+<section id="s_board" class="scr page"><div class="hero"><h1 style="font-size:44px">🏆 LEADERBOARD</h1><p>Space Dodger ranked scores · signed-in runs are checked by the server. Other games will be added after their scoring rules can be validated.</p></div>
 <div class="card"><div class="lb"><b>#</b><b>Pilot</b><b>Best</b><b class="lv">Level</b></div><div id="lbBody"></div></div><br><button class="sec" onclick="show('menu')">← Back</button></section>
 
 <section id="s_ach" class="scr page"><div class="hero"><h1 style="font-size:44px">🏅 ACHIEVEMENTS</h1></div>
@@ -985,10 +985,29 @@ function ach(){
 const g=$("achGrid");g.innerHTML="";
 for(const[n,[t,,r]]of Object.entries(AC)){const u=me.ach.includes(n),d=document.createElement("div");d.className="card";
 d.innerHTML=`<h3>${u?"🏆":"🔒"} ${n}</h3><p class="mu" style="margin:8px 0">${t}${r?" · reward +"+r+" coins":""}</p><b class="${u?"grn2":"mu"}">${u?"Unlocked":"Locked"}</b>`;g.appendChild(d)}}
-function board(){
-const b=$("lbBody"),u=Object.values(db.users).sort((a,c)=>c.best-a.best);
-b.innerHTML=u.length?"":`<p class="mu" style="padding:16px">No pilots yet. Create an account and set a score.</p>`;
-u.forEach((p,i)=>{const r=document.createElement("div");r.className="lb";r.innerHTML=`<span>#${i+1}</span><span>${p.stars?"⭐"+p.stars+" ":""}${esc(p.name)} <small class="mu">${esc(p.title||"Rookie")}</small></span><b class="gold">${p.best}</b><span class="lv">LV ${p.level}</span>`;b.appendChild(r)})}
+async function board(){
+const b=$("lbBody");
+if(cloudUserId){
+  b.innerHTML=`<p class="mu" style="padding:16px">Loading verified Space Dodger scores…</p>`;
+  try{
+    const data=await arcadeServer("leaderboard",{game_id:"space_dodger"});
+    const scores=Array.isArray(data?.scores)?data.scores:[];
+    b.innerHTML=scores.length?"":`<p class="mu" style="padding:16px">No ranked Space Dodger runs yet. Finish a normal run while signed in to post your first score.</p>`;
+    scores.forEach((p,i)=>{
+      const r=document.createElement("div");r.className="lb";
+      r.innerHTML=`<span>#${i+1}</span><span>${esc(p.username||"Pilot")} <small class="mu">Space Dodger</small></span><b class="gold">${Number(p.score).toLocaleString()}</b><span class="lv">SD</span>`;
+      b.appendChild(r);
+    });
+  }catch(err){
+    console.warn("Server leaderboard load failed:",err);
+    b.innerHTML=`<p class="err" style="padding:16px">Could not load the server leaderboard. ${esc(err.message||"Try again.")}</p>`;
+  }
+  return;
+}
+const u=Object.values(db.users).sort((a,c)=>c.best-a.best);
+b.innerHTML=u.length?"":`<p class="mu" style="padding:16px">No local pilots yet.</p>`;
+u.forEach((p,i)=>{const r=document.createElement("div");r.className="lb";r.innerHTML=`<span>#${i+1}</span><span>${p.stars?"⭐"+p.stars+" ":""}${esc(p.name)} <small class="mu">${esc(p.title||"Rookie")}</small></span><b class="gold">${p.best}</b><span class="lv">LV ${p.level}</span>`;b.appendChild(r)})
+}
 $("sfx").oninput=e=>{db.set.sfx=+e.target.value;save();beep(660,.1)};
 $("mus").oninput=e=>{db.set.mus=+e.target.value;save()};
 $("rm").onchange=e=>{db.set.rm=e.target.checked?1:0;save()};$("cb").onchange=e=>{db.set.cb=e.target.checked?1:0;save()};
@@ -1032,6 +1051,9 @@ show("game");resize();hint("Move with ◀ ▶ or A/D · Boost Space · Ability E
 const sp0=boss==="daily"||boss==="weekly",plain=bi<0&&!sp0,mode=typeof boss==="string"&&!sp0?boss:"",L=(mode==="hardcore"||(plain&&MODS.frag))?1:3+lv("Life System");
 g={score:0,hp:L,max:L,boost:100,rocks:[],coins:[],parts:[],rt:0,ct:40,inv:0,shake:0,shield:lv("Shield Tech")?1:0,sT:0,got:0,level:1,t:0,boss:bi>=0,bi,B:BOSS[bi],daily:sp0,weekly:boss==="weekly",rng:sp0?seeded(boss==="weekly"?wk():null):null,mods:plain?{...MODS}:{},pus:[],pt:500,slowT:0,dbl:0,rk:0,cur:0,nb:0,hits:0,mode,cd:150,wv:1800,nextMb:5400,mb:null,abcd:0,dash:0,frz:0,flash:0};
 if(mode==="race")initRace();
+if(cloudUserId&&!mode&&!sp0&&bi<0){
+  g.scoreSessionPromise=arcadeServer("score_start",{game_id:"space_dodger"});
+}
 P.x=W/2;keys.l=keys.r=keys.b=keys.a=0;playing=true;paused=false;music(true);
 $("ov").classList.remove("on");last=performance.now();cancelAnimationFrame(raf);raf=requestAnimationFrame(loop)}
 function quit(){playing=false;music(false);paused=false;cancelAnimationFrame(raf);$("ov").classList.remove("on");show("menu")}
@@ -1116,13 +1138,27 @@ $("hBl").textContent=g.boss?"Goal":"Best";$("hLl").textContent=g.boss?"Boss":"Le
 $("hB").textContent=g.boss?g.B.goal:Math.max(me.best,Math.floor(g.score));$("hL").textContent=g.boss?Math.floor(g.score/g.B.goal*100)+"%":g.level;$("hH").textContent=g.hp>8?"❤️×"+g.hp:"❤️".repeat(Math.max(0,g.hp));
 $("hBo").textContent=Math.floor(g.boost);$("hSh").textContent=(g.shield?"🛡️":"")+(g.slowT>0?"⏳":"")+(g.dbl>0?"✨":"")+(g.magT>0?"🧲":"");{const a=AB[me.skin]||AB.NOVA;$("hAb").textContent="⚡ "+a[0]+(g.abcd>0?" "+Math.ceil(g.abcd/60)+"s":" ready")+(g.mode==="attack"?" · "+Math.max(0,60-Math.floor(g.t/60))+"s left":"")}}
 
-function over(){
+async function over(){
 playing=false;if(g.boss)return bossEnd(false);if(g.daily)return dailyEnd();const s=Math.floor(g.score),rec=!g.mode&&s>me.best;
+let rankedMessage="";
+if(cloudUserId&&!g.mode&&g.scoreSessionPromise){
+  try{
+    const session=await g.scoreSessionPromise;
+    if(session?.session_id){
+      const result=await arcadeServer("score_submit",{session_id:session.session_id,score:s});
+      rankedMessage="<br><b class='grn2'>Server checked and posted to the Space Dodger leaderboard.</b>";
+      g.scoreSubmitted=true;
+    }
+  }catch(err){
+    console.warn("Ranked score was not accepted:",err);
+    rankedMessage="<br><small>Ranked score not posted: "+esc(err.message||"validation unavailable")+"</small>";
+  }
+}
 const mult=1+lv("Coin Multiplier")*.25+sk().coin+(me.stars||0)*.05+(me.dig?.03*(me.dig.lr.length-1):0),earn=Math.floor((s*.15+g.got*5)*mult*infm("sd")*(g.mode==="hardcore"?2:g.mode==="storm"?1.5:1)*(1+(g.mods.fast?.5:0)+(g.mods.nopu?.3:0)+(g.mods.frag?.8:0)));
 awardCoins(earn);me.total+=s;me.runs++;runStats();(me.hist=me.hist||[]).push(s);if(me.hist.length>20)me.hist.shift();me.level=Math.max(me.level,g.level);
 if(rec)me.best=s;
 checkAch();persist();ui();
-overlay(rec?"NEW RECORD!":"RUN COMPLETE",`Score <b>${s}</b> · Level ${g.level}<br>Coins collected: ${g.got}<br>Earned <b class="gold">+${earn}</b> coins`,"Play again",()=>start(g.mode||false),"Score "+s+(g.mode?" ("+g.mode+")":""))}
+overlay(rec?"NEW RECORD!":"RUN COMPLETE",`Score <b>${s}</b> · Level ${g.level}<br>Coins collected: ${g.got}<br>Earned <b class="gold">+${earn}</b> coins${rankedMessage}`,"Play again",()=>start(g.mode||false),"Score "+s+(g.mode?" ("+g.mode+")":""))}
 
 function shade(h,p){if(h.length===4)h="#"+h[1]+h[1]+h[2]+h[2]+h[3]+h[3];const n=parseInt(h.slice(1),16),f=v=>clamp(v+p,0,255);return"rgb("+f(n>>16)+","+f((n>>8)&255)+","+f(n&255)+")"}
 function ship(){
