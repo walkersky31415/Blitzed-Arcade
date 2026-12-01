@@ -1492,7 +1492,7 @@ if(pkRole==="keeper"){
 pk.show=shot;
 const saved=shot===pkSel;
 if(saved){res="🧤 GREAT SAVE! You read the shot.";success=true;pk.saves++;awardCoins(Math.floor((35+Math.min(5,pk.saves)*8)*fmul()*infm("pen")));}
-else{res="⚽ GOAL! The striker found the other corner.");pk.streak=0}
+else{res="⚽ GOAL! The striker found the other corner.";pk.streak=0}
 $("pkBall").style.left=((shot%3+.5)/3*100)+"%";$("pkBall").style.top=((Math.floor(shot/3)+.5)/2*100)+"%";
 }else{
 const lo=Math.max(.05,.6-.012*Math.min(f.b,40)),hi=Math.min(.97,.9+.01*f.b),p=pk.p,pw=p>=lo&&p<=hi;
