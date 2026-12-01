@@ -11,6 +11,10 @@ create table if not exists public.arcade_score_sessions (
 );
 create index if not exists arcade_score_sessions_user_started_idx
   on public.arcade_score_sessions(user_id, started_at desc);
+
+-- One best-score row per pilot and game keeps leaderboard reads bounded.
+create unique index if not exists arcade_verified_scores_user_game_uidx
+  on public.arcade_verified_scores(user_id, game_id);
 alter table public.arcade_score_sessions enable row level security;
 revoke all on public.arcade_score_sessions from public, anon, authenticated;
 grant all on public.arcade_score_sessions to service_role;
@@ -80,7 +84,10 @@ begin
   end if;
   update public.arcade_score_sessions set submitted_at = now() where id = p_session_id;
   insert into public.arcade_verified_scores(user_id, game_id, score)
-  values (p_user_id, v_session.game_id, p_score);
+  values (p_user_id, v_session.game_id, p_score)
+  on conflict (user_id, game_id) do update
+    set score = excluded.score, achieved_at = excluded.achieved_at
+    where excluded.score > public.arcade_verified_scores.score;
   return jsonb_build_object('success', true, 'score', p_score, 'elapsed_seconds', floor(v_elapsed), 'max_allowed_score', v_max_score);
 end;
 $$;
