@@ -124,7 +124,7 @@ Deno.serve(async (req: Request) => {
   if (action === "math_answer") {
     const challengeId = typeof payload.challenge_id === "string" ? payload.challenge_id : "";
     const answer = typeof payload.answer === "string" ? payload.answer.trim() : "";
-    if (!UUID_RE.test(challengeId) || !/^-?\\d{1,6}$/.test(answer)) {
+    if (!UUID_RE.test(challengeId) || !/^-?\d{1,6}$/.test(answer)) {
       return json({ error: "A valid challenge_id and numeric answer are required" }, 400);
     }
     const { data, error } = await admin.rpc("answer_arcade_math_question", {
