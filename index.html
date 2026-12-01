@@ -552,12 +552,12 @@ const supabaseClient = window.supabase.createClient(
 );
 const $=id=>document.getElementById(id),clamp=(v,a,b)=>Math.max(a,Math.min(b,v)),sum=o=>Object.values(o).reduce((a,b)=>a+b,0);
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
-const KEY="SPACE_DODGER_V6",ADMIN_HASHES={"aadvikvpai@gmail.com":"804b846d9eca3c6515806401204356b5bf8280da7819401ab85529ab355f2ec1","rishikvpai@gmail.com":"774af6019bfec02c171d70c8217bae06ad57b864c2833211ee2df89d74cab7c4"},ADMIN_EMAILS=new Set(Object.keys(ADMIN_HASHES));
+const KEY="SPACE_DODGER_V6";
 let db={users:{},cur:null,adminSecret:null,set:{sfx:70,gfx:"high"}};
 try{db=Object.assign(db,JSON.parse(localStorage.getItem(KEY)||"{}"))}catch(e){}
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(db))}catch(e){}};
 db.set=Object.assign({sfx:70,mus:30,gfx:"high",tilt:0,rm:0,cb:0,hc:0,lt:0},db.set);
-let me=db.cur&&db.users[db.cur]||null;
+let me=null; db.cur=null;
 
 const SK={NOVA:[0,"#55b6ff",{spd:0,coin:0,hit:0,boost:0}],EMBER:[300,"#ff653d",{spd:.05,coin:.05,hit:0,boost:0}],PHANTOM:[700,"#b66cff",{spd:.1,coin:.1,hit:.05,boost:0}],GOLDEN:[1500,"#ffd84a",{spd:.15,coin:.25,hit:.1,boost:.1}],VOID:[3000,"#8a8fa8",{spd:.2,coin:.35,hit:.15,boost:.2}],GALAXY:[5000,"#ff4bd8",{spd:.3,coin:.5,hit:.2,boost:.3}],AURORA:[8000,"#5dffb0",{spd:.35,coin:.6,hit:.22,boost:.35}],SOLAR:[12000,"#ffb347",{spd:.4,coin:.75,hit:.25,boost:.4}],ECLIPSE:[20000,"#c9a6ff",{spd:.5,coin:1,hit:.3,boost:.5}],OMEGA:[Infinity,"#ffffff",{spd:.6,coin:1.25,hit:.35,boost:.6}],TITAN:[Infinity,"#ff3b3b",{spd:.8,coin:1.6,hit:.4,boost:.8}]};
 const BASE=["NOVA","EMBER","PHANTOM","GOLDEN","VOID","GALAXY"];
@@ -703,7 +703,24 @@ const def=(name,h)=>({name,h,coins:100,skins:["NOVA"],skin:"NOVA",up:{},ach:[],r
 const soft=l=>l<=10?l:10+Math.sqrt(l-10)*2.5,rawl=n=>me.up[n]||0,lv=n=>soft(rawl(n));
 function need(){if(!me){me=def("Guest","");me.guest=true;me.coins=5000}}
 function checkAch(){for(const[n,[,f,r]]of Object.entries(AC))if(f(me)&&!me.ach.includes(n)){me.ach.push(n);me.coins+=r||0}}
-function persist(){if(me&&!me.guest&&!me.admin)save()}
+function persist(){
+  if(!me||me.guest||me.admin)return;
+  save();
+  if(!cloudUserId)return;
+  if(cloudSaveTimer)clearTimeout(cloudSaveTimer);
+  cloudSaveTimer=setTimeout(async()=>{
+    cloudSaveTimer=null;
+    try{
+      const {error}=await supabaseClient.functions.invoke("Blitzed-Arcade",{
+        body:{action:"save_game",save_data:{player:me}}
+      });
+      if(error)throw error;
+    }catch(err){
+      console.warn("Cloud save failed:",err);
+      hint("Cloud save failed. Your progress is still saved on this device.");
+    }
+  },1200);
+}
 
 /* ---------- navigation & UI ---------- */
 function show(id){
@@ -725,50 +742,101 @@ $("sc").textContent=m.coins>=1e9?fmt(m.coins):m.coins;$("sl").textContent=m.leve
 $("bIn").hidden=!!(me&&!me.guest);$("bOut").hidden=!(me&&!me.guest);$("bAdm").hidden=!(me&&me.admin)}
 
 /* ---------- accounts ---------- */
-async function hash(s){try{const b=await crypto.subtle.digest("SHA-256",new TextEncoder().encode(s));return[...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,"0")).join("")}catch(e){return s}}
 const say=(t,ok)=>{const m=$("lm");m.textContent=t;m.className=ok?"grn2":"err"};
 function fin(){$("lp").value="";show("menu")}
-function signIn(u,e){me=u;db.cur=e;save();fin()}
-  
-async function loadCloudProfile(user){
-  const {data,error}=await supabaseClient
-    .from("player_profiles")
-    .select("*")
-    .eq("user_id",user.id)
-    .maybeSingle();
 
+let cloudUserId=null;
+let cloudSaveTimer=null;
+
+async function loadCloudProfile(user){
+  const {data,error}=await supabaseClient.functions.invoke("Blitzed-Arcade",{method:"GET"});
   if(error) throw error;
-  return data;
+  return data?.profile||null;
 }
-  
+
 async function loadCloudSave(user){
   const {data,error}=await supabaseClient
     .from("game_saves")
-    .select("savedata")
-    .eq("userid",user.id)
+    .select("save_data")
+    .eq("user_id",user.id)
     .maybeSingle();
-
   if(error) throw error;
-  return data ? data.savedata : null;
+  return data?.save_data||null;
 }
 
+async function completeCloudSignIn(user){
+  const [profile,cloudSave]=await Promise.all([
+    loadCloudProfile(user),
+    loadCloudSave(user)
+  ]);
+  const stored=cloudSave&&cloudSave.player&&typeof cloudSave.player==="object"?cloudSave.player:null;
+  const player=stored||def(profile?.username||user.user_metadata?.username||user.email?.split("@")[0]||"Pilot","");
+  player.email=user.email||"";
+  player.name=profile?.username||player.name||user.user_metadata?.username||"Pilot";
+  player.coins=Number(player.coins??profile?.coins??100);
+  player.level=Number(player.level??profile?.level??1);
+  // Admin access is deliberately not granted by browser-side email or password checks.
+  player.admin=false;
+  cloudUserId=user.id;
+  me=player;
+  db.cur=user.email||user.id;
+  db.users[db.cur]=player;
+  save();
+  fin();
+  ui();
+}
 
-function adminAcct(){const a=def("Admin","");a.admin=true;a.coins=999999;a.skins=Object.keys(SK);a.bgs=Object.keys(BG);a.tts=Object.keys(TT);a.up=Object.fromEntries(Object.keys(UP).map(k=>[k,MAXL]));return a}
 async function auth(create){
-const e=$("le").value.trim().toLowerCase(),p=$("lp").value,n=$("ln").value.trim();
-if(!/^\S+@\S+\.\S+$/.test(e)||p.length<4)return say("Enter a valid email and a password of 4+ characters.");
-const h=await hash(p);
-if(create){
-if(ADMIN_EMAILS.has(e))return say("This email is reserved for the administrator. Use Log in.");
-if(n.length<3)return say("Choose a pilot name of 3+ characters.");
-if(db.users[e])return say("An account with this email already exists.");
-db.users[e]=Object.assign(def(n,h),{email:e});return signIn(db.users[e],e)}
-if(ADMIN_EMAILS.has(e)){
-if(h!==ADMIN_HASHES[e])return say("Wrong email or password.");
-me=adminAcct();db.cur=null;save();return fin()}
-const u=db.users[e];if(!u||u.h!==h)return say("Wrong email or password.");
-signIn(u,e)}
-function logout(){me=null;db.cur=null;save();show("menu")}
+  const e=$("le").value.trim().toLowerCase();
+  const p=$("lp").value;
+  const n=$("ln").value.trim();
+  if(!/^\\S+@\\S+\\.\\S+$/.test(e)||p.length<8){
+    return say("Enter a valid email and a password of at least 8 characters.");
+  }
+  if(create){
+    if(n.length<3)return say("Choose a pilot name of 3+ characters.");
+    try{
+      const {data,error}=await supabaseClient.auth.signUp({
+        email:e,password:p,options:{data:{username:n}}
+      });
+      if(error)throw error;
+      if(data.session&&data.user){
+        await completeCloudSignIn(data.user);
+      }else{
+        say("Account created! Check your email to confirm it, then log in here.",true);
+      }
+    }catch(err){
+      console.error("Supabase sign-up failed:",err);
+      say(err.message||"Could not create your account. Please try again.");
+    }
+    return;
+  }
+  try{
+    const {data,error}=await supabaseClient.auth.signInWithPassword({email:e,password:p});
+    if(error)throw error;
+    await completeCloudSignIn(data.user);
+  }catch(err){
+    console.error("Supabase sign-in failed:",err);
+    say(err.message||"Could not log in. Check your email and password.");
+  }
+}
+
+async function restoreCloudSession(){
+  try{
+    const {data,error}=await supabaseClient.auth.getSession();
+    if(error)throw error;
+    if(data.session?.user)await completeCloudSignIn(data.session.user);
+  }catch(err){
+    console.warn("Could not restore Supabase session:",err);
+    hint("Cloud sign-in could not be restored. Please log in again.");
+  }
+}
+
+async function logout(){
+  try{await supabaseClient.auth.signOut()}catch(err){console.warn("Sign-out issue:",err)}
+  if(cloudSaveTimer){clearTimeout(cloudSaveTimer);cloudSaveTimer=null}
+  cloudUserId=null;me=null;db.cur=null;save();show("menu");
+}
 function admin(){
 const b=$("admList");b.innerHTML=Object.keys(db.users).length?"":`<p class="mu">No player accounts on this device yet.</p>`;
 for(const[k,p]of Object.entries(db.users)){
@@ -1448,7 +1516,7 @@ addEventListener("keydown",e=>{if(e.ctrlKey||e.metaKey||e.altKey)return;const ac
 addEventListener("pagehide",()=>{try{save()}catch(e){}});addEventListener("beforeunload",()=>{try{save()}catch(e){}});
 document.addEventListener("visibilitychange",()=>{if(document.hidden){try{save()}catch(e){}}});
 
-ui();show("splash");
+ui();show("splash");restoreCloudSession();
 if(!db.set.seen){db.set.seen=1;save()}
 </script>
   
