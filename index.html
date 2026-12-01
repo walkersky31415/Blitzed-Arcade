@@ -840,13 +840,16 @@ async function loadCloudSave(user){
 }
 
 async function completeCloudSignIn(user){
-  const [profile,cloudSave,walletBalance,serverInventory,adminStatus]=await Promise.all([
+  const [profile,cloudSave,walletBalance,serverInventory]=await Promise.all([
     loadCloudProfile(user),
     loadCloudSave(user),
     loadServerWallet(),
-    loadServerInventory(),
-    arcadeServer("admin_status")
+    loadServerInventory()
   ]);
+  // Admin checks are optional for normal sign-in while the matching server migration deploys.
+  let adminStatus={is_admin:false};
+  try{adminStatus=await arcadeServer("admin_status");}
+  catch(err){console.warn("Server admin status is not available yet:",err);}
   const stored=cloudSave&&cloudSave.player&&typeof cloudSave.player==="object"?cloudSave.player:null;
   const player=stored||def(profile?.username||user.user_metadata?.username||user.email?.split("@")[0]||"Pilot","");
   player.email=user.email||"";
