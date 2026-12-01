@@ -140,6 +140,37 @@ Deno.serve(async (req: Request) => {
     return json(data);
   }
 
+  if (action === "score_start") {
+    const gameId = typeof payload.game_id === "string" ? payload.game_id : "";
+    if (gameId !== "space_dodger") return json({ error: "This game is not enabled for ranked scores yet" }, 400);
+    const { data, error } = await admin.rpc("issue_arcade_score_session", { p_user_id: user.id, p_game_id: gameId });
+    if (error) {
+      console.error("Score session issue failed", error.message);
+      return json({ error: "Could not start a ranked score session" }, 500);
+    }
+    if (!data?.success) return json(data, 429);
+    return json(data);
+  }
+
+  if (action === "score_submit") {
+    const sessionId = typeof payload.session_id === "string" ? payload.session_id : "";
+    const score = Number(payload.score);
+    if (!UUID_RE.test(sessionId) || !Number.isSafeInteger(score) || score < 0 || score > 10000000) {
+      return json({ error: "A valid session_id and whole-number score are required" }, 400);
+    }
+    const { data, error } = await admin.rpc("submit_arcade_score", {
+      p_user_id: user.id,
+      p_session_id: sessionId,
+      p_score: score,
+    });
+    if (error) {
+      console.error("Score submission failed", error.message);
+      return json({ error: "Could not validate this score" }, 500);
+    }
+    if (!data?.success) return json(data, 409);
+    return json(data);
+  }
+
   if (action === "purchase_item") {
     const itemId = typeof payload.item_id === "string" ? payload.item_id : "";
     const requestId = typeof payload.request_id === "string" ? payload.request_id : "";
@@ -175,7 +206,16 @@ Deno.serve(async (req: Request) => {
       console.error("Leaderboard lookup failed", error.message);
       return json({ error: "Could not load leaderboard" }, 500);
     }
-    const ids = [...new Set((scores || []).map((row) => row.user_id))];
+    // Keep only each pilot's best score for the selected game.
+    const bestByUser = new Map();
+    for (const row of scores || []) {
+      const previous = bestByUser.get(row.user_id);
+      if (!previous || Number(row.score) > Number(previous.score)) bestByUser.set(row.user_id, row);
+    }
+    const bestScores = [...bestByUser.values()]
+      .sort((a, b) => Number(b.score) - Number(a.score))
+      .slice(0, 50);
+    const ids = bestScores.map((row) => row.user_id);
     const { data: profiles, error: namesError } = ids.length
       ? await admin.from("profiles").select("id, username").in("id", ids)
       : { data: [], error: null };
@@ -184,7 +224,7 @@ Deno.serve(async (req: Request) => {
       return json({ error: "Could not load leaderboard players" }, 500);
     }
     const names = new Map((profiles || []).map((p) => [p.id, p.username || "Pilot"]));
-    return json({ scores: (scores || []).map((row) => ({
+    return json({ game_id: gameId || "all", scores: bestScores.map((row) => ({
       username: names.get(row.user_id) || "Pilot",
       game_id: row.game_id,
       score: row.score,
