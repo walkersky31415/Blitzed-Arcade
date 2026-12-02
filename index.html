@@ -942,8 +942,10 @@ async function admin(){
       row.dataset.search=(player.username+" "+player.user_id).toLowerCase();
       const heading=document.createElement("div");
       heading.innerHTML="<b>"+esc(player.username)+"</b><br><small class=\"mu\">Account: "+esc(player.user_id.slice(0,8))+"… · Current balance: 🪙 "+Number(player.balance).toLocaleString()+"</small>";
-      const amount=document.createElement("input"); amount.type="number"; amount.min="1"; amount.max="1000000"; amount.step="1"; amount.value="100"; amount.setAttribute("aria-label","Coin adjustment amount");
-      const reason=document.createElement("input"); reason.type="text"; reason.maxLength=160; reason.value="Player support adjustment"; reason.placeholder="Reason for adjustment (required)"; reason.setAttribute("aria-label","Reason for coin adjustment");
+      const amountLabel=document.createElement("label"); amountLabel.textContent="Coin amount to add or remove (1–1,000,000)";
+      const amount=document.createElement("input"); amount.type="number"; amount.min="1"; amount.max="1000000"; amount.step="1"; amount.required=true; amount.placeholder="Type the exact number of coins"; amount.setAttribute("aria-label","Coin amount to add or remove");
+      const reasonLabel=document.createElement("label"); reasonLabel.textContent="Reason (required)";
+      const reason=document.createElement("input"); reason.type="text"; reason.maxLength=160; reason.placeholder="Why are you changing this player's balance?"; reason.setAttribute("aria-label","Reason for coin adjustment");
       const controls=document.createElement("div"); controls.className="row";
       const add=document.createElement("button"); add.className="grn"; add.textContent="Add coins";
       const remove=document.createElement("button"); remove.className="red"; remove.textContent="Remove coins";
@@ -960,7 +962,7 @@ async function admin(){
         }catch(err){hint(err.message||"Coin adjustment failed.");add.disabled=false;remove.disabled=false;}
       };
       add.addEventListener("click",()=>apply(1)); remove.addEventListener("click",()=>apply(-1));
-      controls.append(add,remove); row.append(heading,amount,reason,controls); list.append(row);
+      controls.append(add,remove); row.append(heading,amountLabel,amount,reasonLabel,reason,controls); list.append(row);
     }
     filterAdminPlayers();
   }catch(err){status.textContent=err.message||"Could not load server players.";list.innerHTML="";}
