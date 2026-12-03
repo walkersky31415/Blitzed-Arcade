@@ -738,10 +738,10 @@ const picks=()=>{const h=[...today()].reduce((a,c)=>(a*31+c.charCodeAt(0))>>>0,7
 function ms(){if(!me.ms||me.ms.d!==today())me.ms={d:today(),st:{rk:0,cn:0,rn:0,sc:0,sv:0,nb:0,qz:0,dg:0,rc:0,w:0},cl:[]};me.ms.st.dg=me.ms.st.dg||0;me.ms.st.rc=me.ms.st.rc||0;return me.ms}
 function runStats(){const m=ms().st;m.rk+=g.rk;m.cn+=g.got;m.rn++;m.sc=Math.max(m.sc,Math.floor(g.score));m.sv=Math.max(m.sv,Math.floor(g.t/60));m.nb=Math.max(m.nb,Math.floor(g.nb));if(g.nb>=60){me.fl=me.fl||{};me.fl.nb=1}}
 function seeded(k){let a=[...(k||today())].reduce((x,c)=>(x*31+c.charCodeAt(0))>>>0,7);return()=>{a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
-function missions(){
+function missions(){activeRewardSource="missions";
 const G=$("missGrid"),m=ms(),ss=me.sk||{last:"",n:0},got=ss.last===today(),yd=new Date(Date.now()-864e5).toLocaleDateString("en-CA"),nx=ss.last===yd?ss.n+1:1,rw=50*Math.min(nx,7),dc=mg().dc;G.innerHTML="";
 const card=(h,sub,label,dis,fn)=>{const d=document.createElement("div"),b=document.createElement("button");d.className="card item";d.innerHTML=`<b>${h}</b><span class="mu">${sub}</span>`;b.textContent=label;b.disabled=dis;b.onclick=fn;d.appendChild(b);G.appendChild(d)};
-card(`🔥 Login streak: ${ss.n}`,`Today's bonus: ${rw} coins (grows until day 7). Day 30 pays +10,000!`,got?"Claimed today":"Claim +"+rw,got,()=>{me.sk={last:today(),n:nx};awardCoins(rw+(nx%30===0?10000:0));persist();ui();missions()});
+card(`🔥 Login streak: ${ss.n}`,`Today's bonus: ${rw} coins (grows until day 7). Day 30 pays +10,000!`,got?"Claimed today":"Claim +"+rw,got,()=>{activeRewardSource="login";me.sk={last:today(),n:nx};awardCoins(rw+(nx%30===0?10000:0));persist();ui();missions()});
 picks().forEach(i=>{const[t,k,goal,r]=MP[i],v=Math.min(m.st[k],goal),dn=v>=goal,cl=m.cl.includes(i);
 card("🎯 "+t,`${v} / ${goal} · reward ${r} coins`,cl?"Claimed":dn?"Claim +"+r:"In progress",!dn||cl,()=>{m.cl.push(i);awardCoins(r);giveKey(1);persist();ui();missions()})});
 card("🌠 Daily challenge","Same rock pattern for everyone today. One try. Reward 300 coins + 10% of your score.",dc&&!me.admin?"Done today":"Play",!me.admin&&!!dc,()=>start("daily"));
@@ -839,15 +839,21 @@ async function flushCloudRewards(){
   cloudRewardBusy=true;
   const batch=[...cloudRewardQueue.entries()];
   cloudRewardQueue.clear();
-  for(const [source,amount] of batch){
-    try{
-      const result=await arcadeServer("wallet_reward",{source,amount:Math.min(100000,amount),request_id:crypto.randomUUID()});
-      serverWalletBalance=Number(result.balance||0);
-      me.coins=serverWalletBalance;
-      if(result.coins_awarded<amount)console.info("Server reward cap applied",source,result.coins_awarded,amount);
-    }catch(err){
-      console.warn("Server wallet reward was not confirmed",source,err);
-      if(typeof hint==="function")hint("A coin reward could not be confirmed by the server. Please check your wallet.");
+  for(const [source,queuedAmount] of batch){
+    let remaining=queuedAmount;
+    while(remaining>0&&cloudUserId&&me){
+      const amount=Math.min(100000,remaining);
+      try{
+        const result=await arcadeServer("wallet_reward",{source,amount,request_id:crypto.randomUUID()});
+        serverWalletBalance=Number(result.balance||0);
+        me.coins=serverWalletBalance;
+        remaining-=Number(result.coins_awarded||0);
+        if(!result.coins_awarded||result.coins_awarded<amount)break;
+      }catch(err){
+        console.warn("Server wallet reward was not confirmed",source,err);
+        if(typeof hint==="function")hint("A coin reward could not be confirmed by the server. Please check your wallet.");
+        break;
+      }
     }
   }
   if(cloudUserId&&me){ui();persist()}
