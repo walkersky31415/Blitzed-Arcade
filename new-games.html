@@ -60,8 +60,8 @@ function exitHub(){parent.postMessage({newGamesExit:true},location.origin)}
 function controls(){return [
  "← → steer · hold SPACE for nitro · avoid traffic",
  "SPACE / ↑ jump · ↓ slide · collect supplies",
- "WASD / arrows move · SPACE dash through a gate",
- "← → aim · SPACE shoot when the timing ring is bright",
+ "WASD / arrows move · SPACE dash through moving rails",
+ "← → aim · SPACE take your penalty when the timing ring is bright",
  "WASD / arrows steer · SPACE short shield dash",
  "Click a plot to build · press 1 ride, 2 shop, 3 food",
  "← → switch lane · SPACE deploy a temporary shield",
@@ -194,7 +194,7 @@ function update(dt){
   s.actionCD=Math.max(0,s.actionCD-dt);
   for(const p of s.platforms){p.phase+=.025*dt;p.y=190+Math.sin(p.phase)*18}
   for(const c of s.cells)if(!c.taken&&Math.hypot(c.x-s.x,c.y-s.y)<34){c.taken=true;add(55);s.gates++}
-  for(const p of s.platforms){if(s.dash<=0&&s.x>p.x-16&&s.x<p.x+p.w+16&&s.y>p.y-18&&s.y<p.y+p.h+18)hit()}
+  for(const p of s.platforms){if(!(s.dash>0)&&s.x>p.x-16&&s.x<p.x+p.w+16&&s.y>p.y-18&&s.y<p.y+p.h+18)hit()}
   for(const p of s.pads){const on=Math.hypot(p.x-s.x,p.y-s.y)<p.r;if(on&&!p.on){p.on=true;add(40);s.checkpoint++}}
   if(s.checkpoint>=3&&s.gates>=3)finish("ARENA CHAMPION");
   if(Math.sin(frame/28)>0.92&&Math.hypot(s.x-450,s.y-260)<65)hit();
@@ -348,7 +348,7 @@ function draw(){
   text("BEACONS "+s.route+"/3",740,490,16,"#d5eaff","right");
  }else if(game===5){
   text("PARK FUN "+s.happy+"% · VISITORS "+s.visitors,24,52,16,"#fff");
-  text("PARK BUDGET "+Math.floor(s.parkCoins)+" · BUILD "+s.selected,450,490,16,"#ffe8a0","center");
+  text("PARK BUDGET "+Math.floor(s.parkCoins)+" · BUILD "+({1:"RIDE",2:"SHOP",3:"FOOD"}[s.selected]||"RIDE"),450,490,16,"#ffe8a0","center");
   for(let i=0;i<20;i++){let x=55+(i%5)*165,y=90+Math.floor(i/5)*94;rect(x,y,145,76,"#ffffff10",9);if(s.grid[i]===1)text("🎢",x+72,y+52,36,"#fff","center");else if(s.grid[i]===2)text("🏪",x+72,y+52,36,"#fff","center");else if(s.grid[i]===3)text("🍔",x+72,y+52,36,"#fff","center");else text("+",x+72,y+52,32,"#b9d9e8","center")}
  }else if(game===6){
   rect(100,0,700,H,"#14233a");for(let x of [330,570])line(x,0,x,H,"#ffffff55",3);
