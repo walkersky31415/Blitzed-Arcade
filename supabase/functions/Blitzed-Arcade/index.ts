@@ -62,6 +62,239 @@ Deno.serve(async (req: Request) => {
     ? new URL(req.url).searchParams.get("action") || "profile"
     : String(payload.action || "");
 
+  // Paid-admin authorization is derived from server-owned subscription rows, never browser metadata.
+  const getModeratorContext = async () => {
+    const { data: owner, error: ownerError } = await admin.rpc("is_arcade_coin_admin", { p_user_id: user.id });
+    if (ownerError) throw new Error("Could not verify moderator permissions");
+    if (owner === true) return { owner: true, rank: 4, tier: "owner" };
+    const { data: row, error } = await admin.from("arcade_admin_tiers")
+      .select("tier,status,billing_type,next_billing_at").eq("user_id", user.id).maybeSingle();
+    if (error) throw new Error("Could not verify paid admin subscription");
+    const active = row?.status === "active" &&
+      (row?.billing_type === "one_time" || (!!row?.next_billing_at && Date.parse(row.next_billing_at) > Date.now()));
+    const ranks: Record<string, number> = { lite: 1, pro: 2, ultimate: 3 };
+    return { owner: false, rank: active ? (ranks[row?.tier || ""] || 0) : 0, tier: active ? row?.tier : null };
+  };
+
+  const allowedWhileBanned = ["profile", "wallet", "inventory", "admin_status", "admin_tier_status", "moderation_status", "report_player"];
+  if (!allowedWhileBanned.includes(action)) {
+    const { data: ownerCheck, error: ownerCheckError } = await admin.rpc("is_arcade_coin_admin", { p_user_id: user.id });
+    if (ownerCheckError) return json({ error: "Could not verify account status" }, 500);
+    if (ownerCheck !== true) {
+      const { data: restrictions, error: restrictionError } = await admin.from("arcade_moderation_actions")
+        .select("action_type,reason,expires_at,created_at")
+        .eq("user_id", user.id).in("action_type", ["mute", "ban"]).is("revoked_at", null)
+        .order("created_at", { ascending: false }).limit(20);
+      if (restrictionError) return json({ error: "Could not verify account restrictions" }, 500);
+      const activeBan = (restrictions || []).find((r) => r.action_type === "ban" && (!r.expires_at || Date.parse(r.expires_at) > Date.now()));
+      if (activeBan) return json({ error: "Your account is suspended. " + activeBan.reason, suspended_until: activeBan.expires_at || null }, 403);
+    }
+  }
+
+  if (action === "moderation_status") {
+    const { data: rows, error } = await admin.from("arcade_moderation_actions")
+      .select("action_type,reason,created_at,expires_at")
+      .eq("user_id", user.id).is("revoked_at", null)
+      .order("created_at", { ascending: false }).limit(20);
+    if (error) return json({ error: "Could not load moderation status" }, 500);
+    const active = (rows || []).filter((r) => !r.expires_at || Date.parse(r.expires_at) > Date.now());
+    return json({
+      muted: active.some((r) => r.action_type === "mute"),
+      banned: active.some((r) => r.action_type === "ban"),
+      restrictions: active.filter((r) => ["mute", "ban"].includes(r.action_type)),
+      warnings: (rows || []).filter((r) => r.action_type === "warning").slice(0, 5)
+    });
+  }
+
+  if (action === "report_player") {
+    const targetId = typeof payload.target_user_id === "string" ? payload.target_user_id : "";
+    const category = typeof payload.category === "string" ? payload.category : "";
+    const details = typeof payload.details === "string" ? payload.details.trim() : "";
+    if (!UUID_RE.test(targetId) || targetId === user.id ||
+        !["chat", "harassment", "cheating", "impersonation", "other"].includes(category) ||
+        details.length < 5 || details.length > 1000) {
+      return json({ error: "Choose a valid player, report category and 5–1,000 character explanation" }, 400);
+    }
+    const { count, error: countError } = await admin.from("arcade_player_reports")
+      .select("id", { count: "exact", head: true }).eq("reporter_id", user.id)
+      .gte("created_at", new Date(Date.now() - 86400000).toISOString());
+    if (countError) return json({ error: "Could not check report limit" }, 500);
+    if ((count || 0) >= 3) return json({ error: "You can submit up to 3 reports per day" }, 429);
+    const { data: target, error: targetError } = await admin.from("profiles").select("id").eq("id", targetId).maybeSingle();
+    if (targetError || !target) return json({ error: "Player account not found" }, 404);
+    const { data, error } = await admin.from("arcade_player_reports").insert({
+      reporter_id: user.id, target_id: targetId, category, details
+    }).select("id").single();
+    if (error) return json({ error: "Could not submit report" }, 500);
+    return json({ success: true, report_id: data.id });
+  }
+
+  if (action.startsWith("admin_moderation_") || action === "admin_reports" || action === "admin_report_update") {
+    let moderator;
+    try { moderator = await getModeratorContext(); }
+    catch (e) { return json({ error: e instanceof Error ? e.message : "Could not verify moderator" }, 500); }
+    if (moderator.rank < 1) return json({ error: "An active Admin tier is required" }, 403);
+
+    const targetRank = async (targetId: string) => {
+      const { data: ownerTarget, error: ownerError } = await admin.rpc("is_arcade_coin_admin", { p_user_id: targetId });
+      if (ownerError) throw new Error("Could not verify target permissions");
+      if (ownerTarget === true) return 4;
+      const { data: row, error } = await admin.from("arcade_admin_tiers")
+        .select("tier,status,billing_type,next_billing_at").eq("user_id", targetId).maybeSingle();
+      if (error) throw new Error("Could not verify target tier");
+      const active = row?.status === "active" &&
+        (row?.billing_type === "one_time" || (!!row?.next_billing_at && Date.parse(row.next_billing_at) > Date.now()));
+      return active ? ({ lite: 1, pro: 2, ultimate: 3 } as Record<string, number>)[row?.tier || ""] || 0 : 0;
+    };
+
+    if (action === "admin_moderation_players") {
+      const search = typeof payload.search === "string" ? payload.search.trim().slice(0, 50) : "";
+      let query = admin.from("profiles").select("id,username,level,coins,created_at,last_seen_at")
+        .order("username", { ascending: true }).limit(100);
+      if (search) query = query.ilike("username", `%${search.replace(/[,%_*]/g, "")}%`);
+      const { data: players, error } = await query;
+      if (error) return json({ error: "Could not load player profiles" }, 500);
+      const ids = (players || []).map((p) => p.id);
+      const [{ data: tiers }, { data: actions }] = await Promise.all([
+        ids.length ? admin.from("arcade_admin_tiers").select("user_id,tier,status,billing_type,next_billing_at").in("user_id", ids) : Promise.resolve({ data: [] }),
+        ids.length ? admin.from("arcade_moderation_actions").select("user_id,action_type,reason,expires_at,created_at").in("user_id", ids).is("revoked_at", null).order("created_at", { ascending: false }) : Promise.resolve({ data: [] })
+      ]);
+      const active = (actions || []).filter((a) => !a.expires_at || Date.parse(a.expires_at) > Date.now());
+      const tierById = new Map((tiers || []).map((t) => [t.user_id, t]));
+      return json({ tier: moderator.tier, owner: moderator.owner, players: (players || []).map((p) => ({
+        user_id: p.id, username: p.username || "Player", level: p.level, coins: Number(p.coins || 0),
+        created_at: p.created_at, last_seen_at: p.last_seen_at,
+        admin_tier: tierById.get(p.id)?.status === "active" ? tierById.get(p.id)?.tier : null,
+        restrictions: active.filter((a) => a.user_id === p.id && ["mute", "ban"].includes(a.action_type))
+          .map((a) => ({ type: a.action_type, reason: a.reason, expires_at: a.expires_at })),
+        warnings: active.filter((a) => a.user_id === p.id && a.action_type === "warning").length
+      })) });
+    }
+
+    if (action === "admin_reports") {
+      const { data: reports, error } = await admin.from("arcade_player_reports")
+        .select("id,reporter_id,target_id,category,details,status,created_at")
+        .order("created_at", { ascending: false }).limit(100);
+      if (error) return json({ error: "Could not load player reports" }, 500);
+      const ids = [...new Set((reports || []).flatMap((r) => [r.reporter_id, r.target_id]))];
+      const { data: profiles } = ids.length ? await admin.from("profiles").select("id,username").in("id", ids) : { data: [] };
+      const names = new Map((profiles || []).map((p) => [p.id, p.username || "Player"]));
+      return json({ reports: (reports || []).map((r) => ({
+        ...r, reporter_name: names.get(r.reporter_id) || "Player", target_name: names.get(r.target_id) || "Player"
+      })) });
+    }
+
+    if (action === "admin_report_update") {
+      if (moderator.rank < 2) return json({ error: "Admin Pro or Ultimate is required to handle reports" }, 403);
+      const reportId = typeof payload.report_id === "string" ? payload.report_id : "";
+      const status = typeof payload.status === "string" ? payload.status : "";
+      if (!UUID_RE.test(reportId) || !["reviewing", "resolved", "dismissed"].includes(status)) return json({ error: "Invalid report update" }, 400);
+      const { data, error } = await admin.from("arcade_player_reports").update({
+        status, reviewed_by: user.id, reviewed_at: new Date().toISOString()
+      }).eq("id", reportId).select("id,status").maybeSingle();
+      if (error || !data) return json({ error: "Could not update this report" }, 500);
+      await admin.from("arcade_moderation_audit").insert({
+        actor_user_id: user.id, action_type: "report_" + status, details: { report_id: reportId }
+      });
+      return json({ success: true, report: data });
+    }
+
+    if (action === "admin_moderation_stats") {
+      if (moderator.rank < 3) return json({ error: "Admin Ultimate is required for server-wide statistics" }, 403);
+      const [{ count: players }, { count: online }, { count: openReports }, { data: banRows }] = await Promise.all([
+        admin.from("profiles").select("id", { count: "exact", head: true }),
+        admin.from("profiles").select("id", { count: "exact", head: true }).gte("last_seen_at", new Date(Date.now()-180000).toISOString()),
+        admin.from("arcade_player_reports").select("id", { count: "exact", head: true }).eq("status", "open"),
+        admin.from("arcade_moderation_actions").select("id,expires_at").eq("action_type", "ban").is("revoked_at", null)
+      ]);
+      const activeBans = (banRows || []).filter((b) => !b.expires_at || Date.parse(b.expires_at) > Date.now()).length;
+      return json({ players: players || 0, online: online || 0, open_reports: openReports || 0, active_bans: activeBans });
+    }
+
+    if (action === "admin_moderation_transactions") {
+      if (moderator.rank < 3) return json({ error: "Admin Ultimate is required to view coin transactions" }, 403);
+      const targetId = typeof payload.target_user_id === "string" ? payload.target_user_id : "";
+      if (!UUID_RE.test(targetId)) return json({ error: "Choose a valid player" }, 400);
+      const { data, error } = await admin.from("arcade_wallet_transactions")
+        .select("amount,reason,item_id,created_at").eq("user_id", targetId)
+        .order("created_at", { ascending: false }).limit(50);
+      if (error) return json({ error: "Could not load coin transaction history" }, 500);
+      return json({ transactions: data || [] });
+    }
+
+    if (action === "admin_moderation_chat") {
+      const targetId = typeof payload.target_user_id === "string" ? payload.target_user_id : "";
+      if (!UUID_RE.test(targetId)) return json({ error: "Choose a valid player" }, 400);
+      const { data, error } = await admin.from("arcade_chat_messages")
+        .select("id,sender_id,recipient_id,content,created_at")
+        .or(`sender_id.eq.${targetId},recipient_id.eq.${targetId}`)
+        .order("created_at", { ascending: false }).limit(100);
+      if (error) return json({ error: "Could not load chat history" }, 500);
+      return json({ messages: data || [] });
+    }
+
+    if (action === "admin_moderation_action") {
+      const targetId = typeof payload.target_user_id === "string" ? payload.target_user_id : "";
+      const kind = typeof payload.moderation_action === "string" ? payload.moderation_action : "";
+      const reason = typeof payload.reason === "string" ? payload.reason.trim() : "";
+      const durationHours = Number(payload.duration_hours || 0);
+      if (!UUID_RE.test(targetId) || targetId === user.id || reason.length < 3 || reason.length > 500) {
+        return json({ error: "Choose another player and enter a 3–500 character reason" }, 400);
+      }
+      const minimumRank: Record<string, number> = {
+        warn: 1, mute: 2, unmute: 2, temp_ban: 2, long_ban: 3, unban: 3, delete_message: 2
+      };
+      if (!minimumRank[kind] || moderator.rank < minimumRank[kind]) return json({ error: "Your Admin tier does not include this action" }, 403);
+      let rankOfTarget = 0;
+      try { rankOfTarget = await targetRank(targetId); }
+      catch (e) { return json({ error: e instanceof Error ? e.message : "Could not verify target" }, 500); }
+      if (rankOfTarget >= moderator.rank) return json({ error: "You can only moderate players with a lower admin tier than yours" }, 403);
+      if (kind === "temp_ban" && (!Number.isInteger(durationHours) || durationHours < 1 || durationHours > 168)) return json({ error: "Pro bans must be between 1 hour and 7 days" }, 400);
+      if (kind === "long_ban" && (!Number.isInteger(durationHours) || durationHours < 169 || durationHours > 2160)) return json({ error: "Ultimate bans must be between 169 hours and 90 days" }, 400);
+
+      let auditDetails: Record<string, unknown> = { moderation_action: kind };
+      if (kind === "delete_message") {
+        const messageId = typeof payload.message_id === "string" ? payload.message_id : "";
+        if (!UUID_RE.test(messageId)) return json({ error: "Choose a valid chat message" }, 400);
+        const { data: msg, error: msgError } = await admin.from("arcade_chat_messages").select("id,sender_id,recipient_id").eq("id", messageId).maybeSingle();
+        if (msgError || !msg || (msg.sender_id !== targetId && msg.recipient_id !== targetId)) return json({ error: "Message not found for this player" }, 404);
+        const { error } = await admin.from("arcade_chat_messages").delete().eq("id", messageId);
+        if (error) return json({ error: "Could not remove chat message" }, 500);
+        auditDetails.message_id = messageId;
+      } else if (["unmute", "unban"].includes(kind)) {
+        const type = kind === "unmute" ? "mute" : "ban";
+        const { error } = await admin.from("arcade_moderation_actions").update({
+          revoked_at: new Date().toISOString(), revoked_by: user.id
+        }).eq("user_id", targetId).eq("action_type", type).is("revoked_at", null);
+        if (error) return json({ error: "Could not lift this restriction" }, 500);
+      } else {
+        const type = kind === "warn" ? "warning" : kind === "mute" ? "mute" : "ban";
+        const expiresAt = kind === "mute" ? new Date(Date.now() + 24*3600000).toISOString()
+          : kind === "temp_ban" || kind === "long_ban" ? new Date(Date.now() + durationHours*3600000).toISOString() : null;
+        const { error } = await admin.from("arcade_moderation_actions").insert({
+          user_id: targetId, action_type: type, reason, actor_user_id: user.id, expires_at: expiresAt
+        });
+        if (error) return json({ error: "Could not apply moderation action" }, 500);
+        auditDetails.expires_at = expiresAt;
+      }
+      const { error: auditError } = await admin.from("arcade_moderation_audit").insert({
+        actor_user_id: user.id, target_user_id: targetId, action_type: kind, reason, details: auditDetails
+      });
+      if (auditError) console.error("Moderation audit insert failed", auditError.message);
+      return json({ success: true, action: kind });
+    }
+  }
+
+  if (action === "admin_moderation_audit") {
+    const { data: owner, error } = await admin.rpc("is_arcade_coin_admin", { p_user_id: user.id });
+    if (error || owner !== true) return json({ error: "Owner-only audit access" }, 403);
+    const { data, error: auditError } = await admin.from("arcade_moderation_audit")
+      .select("actor_user_id,target_user_id,action_type,reason,details,created_at")
+      .order("created_at", { ascending: false }).limit(200);
+    if (auditError) return json({ error: "Could not load moderation audit log" }, 500);
+    return json({ entries: data || [] });
+  }
+
   if (action === "admin_tier_status") {
     const { data: owner, error: ownerError } = await admin.rpc("is_arcade_coin_admin", { p_user_id: user.id });
     if (ownerError) {
