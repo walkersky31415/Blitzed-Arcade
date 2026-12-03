@@ -214,7 +214,7 @@ Deno.serve(async (req: Request) => {
 
   if (action === "score_start") {
     const gameId = typeof payload.game_id === "string" ? payload.game_id : "";
-    if (!["space_dodger", "meteor_mayhem"].includes(gameId) && !/^boss_(?:[0-9]|1[0-5])$/.test(gameId)) return json({ error: "This game is not enabled for ranked scores yet" }, 400);
+    if (!["space_dodger", "meteor_mayhem"].includes(gameId) && !/^boss_(?:[0-9]|1[0-5])$/.test(gameId) && !/^new_world_(?:[0-9]|10|11)$/.test(gameId)) return json({ error: "This game is not enabled for ranked scores yet" }, 400);
     const { data, error } = await admin.rpc("issue_arcade_score_session", { p_user_id: user.id, p_game_id: gameId });
     if (error) {
       console.error("Score session issue failed", error.message);
@@ -238,6 +238,25 @@ Deno.serve(async (req: Request) => {
     if (error) {
       console.error("Score submission failed", error.message);
       return json({ error: "Could not validate this score" }, 500);
+    }
+    if (!data?.success) return json(data, 409);
+    return json(data);
+  }
+
+  if (action === "new_world_score_submit") {
+    const sessionId = typeof payload.session_id === "string" ? payload.session_id : "";
+    const score = Number(payload.score);
+    if (!UUID_RE.test(sessionId) || !Number.isSafeInteger(score) || score < 0 || score > 10000000) {
+      return json({ error: "A valid new-world session and whole-number score are required" }, 400);
+    }
+    const { data, error } = await admin.rpc("submit_new_world_score", {
+      p_user_id: user.id,
+      p_session_id: sessionId,
+      p_score: score,
+    });
+    if (error) {
+      console.error("New-world score submission failed", error.message);
+      return json({ error: "Could not validate this new-world score" }, 500);
     }
     if (!data?.success) return json(data, 409);
     return json(data);
