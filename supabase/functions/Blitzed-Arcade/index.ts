@@ -69,12 +69,20 @@ Deno.serve(async (req: Request) => {
       return json({ error: "Could not verify admin tier status" }, 500);
     }
     const { data: row, error: tierError } = await admin.from("arcade_admin_tiers")
-      .select("tier").eq("user_id", user.id).maybeSingle();
+      .select("tier,status,next_billing_at").eq("user_id", user.id).maybeSingle();
     if (tierError) {
       console.error("Admin tier lookup failed", tierError.message);
       return json({ error: "Could not load admin tier" }, 500);
     }
-    return json({ is_owner: owner === true, tier: owner === true ? "ultimate" : (row?.tier || null) });
+    const active = row?.status === "active" && !!row?.next_billing_at && Date.parse(row.next_billing_at) > Date.now();
+    const monthlyFees = { lite: 250000000, pro: 750000000, ultimate: 1500000000 };
+    return json({
+      is_owner: owner === true,
+      tier: owner === true ? "ultimate" : (active ? row?.tier : null),
+      status: owner === true ? "owner" : (active ? "active" : (row ? "expired" : "none")),
+      next_billing_at: active ? row?.next_billing_at : null,
+      monthly_fee: active ? monthlyFees[row?.tier as keyof typeof monthlyFees] : 0
+    });
   }
 
   if (action === "admin_tier_purchase") {

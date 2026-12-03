@@ -1141,6 +1141,8 @@ async function completeCloudSignIn(user){
   // Admin access comes only from the server-side allowlist; never trust saved browser data.
   player.admin=adminStatus?.is_admin===true;
   player.adminTier=adminTierStatus?.tier||null;
+  player.adminTierStatus=adminTierStatus?.status||null;
+  player.adminTierNextBillingAt=adminTierStatus?.next_billing_at||null;
   cloudUserId=user.id;
   window.__blitzedCloudUserId=user.id;
   window.__blitzedMe=player;
@@ -2124,33 +2126,33 @@ if(!db.set.seen){db.set.seen=1;save()}
 <div id="ba-shop" role="dialog" aria-modal="true" aria-labelledby="ba-shop-title">
   <div class="ba-wrap">
     <h2 class="ba-heading" id="ba-shop-title">⚡ BLITZED ADMIN SHOP</h2>
-    <div class="ba-subtitle">Unlock a permanent player-admin rank using your shared server coins.</div>
+    <div class="ba-subtitle">Choose a monthly player-admin subscription. Your wallet is charged every month until it expires or you stop renewing.</div>
     <div class="ba-balance" id="ba-balance">🪙 Sign in to view your server balance</div>
     <div class="ba-cards">
       <section class="ba-card">
         <h3>ADMIN LITE</h3>
-        <p>Entry-level admin rank and a special Admin Lite profile badge.</p>
-        <div class="ba-price">🪙 2,000,000,000</div>
+        <p>Entry-level player-admin subscription and an Admin Lite profile badge.</p>
+        <div class="ba-price">🪙 250,000,000 / month</div>
         <div class="ba-current" id="ba-lite-current"></div>
         <button type="button" data-ba-buy="lite">Buy Admin Lite</button>
       </section>
       <section class="ba-card">
         <h3>ADMIN PRO</h3>
-        <p>Higher player-admin rank with an upgraded Pro profile badge.</p>
-        <div class="ba-price">🪙 20,000,000,000</div>
+        <p>Higher player-admin subscription and an upgraded Pro profile badge.</p>
+        <div class="ba-price">🪙 750,000,000 / month</div>
         <div class="ba-current" id="ba-pro-current"></div>
         <button type="button" data-ba-buy="pro">Buy Admin Pro</button>
       </section>
       <section class="ba-card">
         <h3>ADMIN ULTIMATE</h3>
-        <p>Top player-admin rank with exclusive Ultimate profile styling.</p>
-        <div class="ba-price">🪙 100,000,000,000</div>
+        <p>Top player-admin subscription and exclusive Ultimate profile styling.</p>
+        <div class="ba-price">🪙 1,500,000,000 / month</div>
         <div class="ba-current" id="ba-ultimate-current"></div>
         <button type="button" data-ba-buy="ultimate">Buy Admin Ultimate</button>
       </section>
     </div>
     <div id="ba-message" aria-live="polite"></div>
-    <div class="ba-note">Purchases are permanent and use server-verified coins. These player ranks do not grant the owner's unrestricted server-admin powers or access to secret admin controls.</div>
+    <div class="ba-note">Subscriptions renew every month from your shared coin wallet. If your wallet cannot cover a renewal, the subscription expires and its rank badge is removed. Paid ranks cannot create, transfer, gift or donate coins, and never grant the owner's unrestricted powers.</div>
     <button type="button" class="ba-close" id="ba-shop-close">Close Shop</button>
   </div>
 </div>
@@ -2174,9 +2176,12 @@ if(!db.set.seen){db.set.seen=1;save()}
       const btn=shop.querySelector('[data-ba-buy="'+t+'"]');
       const info=shop.querySelector("#ba-"+t+"-current");
       const owned=rank[current]>=rank[t]&&rank[t]>0;
-      info.textContent=owner?"Owner account — full admin access":owned?(current===t?"Owned permanently":"Included in your "+labels[current]+" rank"):"";
+      const next=window.__blitzedMe?.adminTierNextBillingAt;
+      const when=next?new Date(next).toLocaleDateString():"";
+      info.textContent=owner?"Owner account — full admin access":owned?(current===t?"Active · renews "+when:"Included in your "+labels[current]+" subscription"):window.__blitzedMe?.adminTierStatus==="expired"?"Previous subscription expired":"";
+
       btn.disabled=busy||!signedIn||owner||owned;
-      btn.textContent=owner?"Owner — free full access":owned?"Owned":current&&rank[current]<rank[t]?"Upgrade to "+labels[t]:"Buy "+labels[t];
+      btn.textContent=owner?"Owner — free full access":owned?"Active":current&&rank[current]<rank[t]?"Upgrade to "+labels[t]:"Subscribe to "+labels[t];
     });
   }
   async function buy(tier){
@@ -2188,9 +2193,9 @@ if(!db.set.seen){db.set.seen=1;save()}
     try{
       const result=await window.arcadeServer("admin_tier_purchase",{tier,request_id:crypto.randomUUID()});
       if(result.balance!==undefined&&window.__blitzedMe){window.__blitzedMe.coins=Number(result.balance)}
-      if(window.__blitzedMe)window.__blitzedMe.adminTier=result.tier||tier;
+      if(window.__blitzedMe){window.__blitzedMe.adminTier=result.tier||tier;window.__blitzedMe.adminTierStatus=result.status||"active";window.__blitzedMe.adminTierNextBillingAt=result.next_billing_at||null;}
       if(typeof window.__blitzedRefreshUi==="function")window.__blitzedRefreshUi();
-      message(result.already_owned?"You already own this rank.":result.already_processed?"Purchase confirmed. Your rank is "+labels[result.tier||tier]+".":"Success! "+labels[result.tier||tier]+" unlocked permanently. "+Number(result.amount_spent||0).toLocaleString("en-IN")+" coins spent.");
+      message(result.already_owned?"Your subscription is already active.":result.already_processed?"Payment confirmed. Your subscription is active.":"Success! "+labels[result.tier||tier]+" subscription started. "+Number(result.amount_spent||0).toLocaleString("en-IN")+" coins charged now; next renewal "+(result.next_billing_at?new Date(result.next_billing_at).toLocaleDateString():"next month")+".");
     }catch(err){message(err.message||"Purchase failed. No rank was granted.",true)}
     finally{busy=false;paint()}
   }
