@@ -630,6 +630,7 @@ input::placeholder,textarea::placeholder{color:#91a7c9}
 <div class="card form">
 <label>🔊 Sound effects volume <input id="sfx" type="range" min="0" max="100"></label>
 <label>🎵 Music volume <input id="mus" type="range" min="0" max="100"></label>
+<label><input id="audioMute" type="checkbox" style="width:auto"> Mute all audio</label>
 <label><input id="tilt" type="checkbox" style="width:auto"> Tilt phone to steer</label>
 <label><input id="rm" type="checkbox" style="width:auto"> Reduced motion (no screen shake or flashes)</label>
 <label><input id="cb" type="checkbox" style="width:auto"> Colour-blind friendly rock colours</label>
@@ -669,7 +670,7 @@ const KEY="SPACE_DODGER_V6";
 let db={users:{},cur:null,adminSecret:null,set:{sfx:70,gfx:"high"}};
 try{db=Object.assign(db,JSON.parse(localStorage.getItem(KEY)||"{}"))}catch(e){}
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(db))}catch(e){}};
-db.set=Object.assign({sfx:70,mus:30,gfx:"high",tilt:0,rm:0,cb:0,hc:0,lt:0},db.set);
+db.set=Object.assign({sfx:70,mus:30,muted:0,gfx:"high",tilt:0,rm:0,cb:0,hc:0,lt:0},db.set);
 let me=null; db.cur=null;
 
 const SK={NOVA:[0,"#55b6ff",{spd:0,coin:0,hit:0,boost:0}],EMBER:[300,"#ff653d",{spd:.05,coin:.05,hit:0,boost:0}],PHANTOM:[700,"#b66cff",{spd:.1,coin:.1,hit:.05,boost:0}],GOLDEN:[1500,"#ffd84a",{spd:.15,coin:.25,hit:.1,boost:.1}],VOID:[3000,"#8a8fa8",{spd:.2,coin:.35,hit:.15,boost:.2}],GALAXY:[5000,"#ff4bd8",{spd:.3,coin:.5,hit:.2,boost:.3}],AURORA:[8000,"#5dffb0",{spd:.35,coin:.6,hit:.22,boost:.35}],SOLAR:[12000,"#ffb347",{spd:.4,coin:.75,hit:.25,boost:.4}],ECLIPSE:[20000,"#c9a6ff",{spd:.5,coin:1,hit:.3,boost:.5}],OMEGA:[Infinity,"#ffffff",{spd:.6,coin:1.25,hit:.35,boost:.6}],TITAN:[Infinity,"#ff3b3b",{spd:.8,coin:1.6,hit:.4,boost:.8}]};
@@ -810,7 +811,7 @@ d.className="card item";
 d.innerHTML=`<b>👹 ${B.n}</b><span class="mu">${B.game} boss encounter · Reach ${B.goal.toLocaleString()} points</span><span class="gold">Reward 🪙 ${B.rw.toLocaleString()}${B.skin?" + "+B.skin+" skin":""}${B.title?" + "+B.title+" title":""}</span><span class="mu">${!open?"Locked: beat "+BOSS[i-1].n:won?"Defeated today":un?"Unlimited attempts":"Attempts left today: "+left}</span>`;
 b.className="red";b.textContent="⚔️ Fight";b.disabled=!open||left<=0||won;b.onclick=()=>start(i);d.appendChild(b);G.appendChild(d)})}
 async function bossEnd(win){
-const B=g.B,bi=g.bi,m=mg(),RW=Math.floor(B.rw*infm("boss"));playing=false;me.runs++;runStats();let note="";
+const B=g.B,bi=g.bi,m=mg(),RW=Math.floor(B.rw*infm("boss"));playing=false;if(win)audioSfx.win();else audioSfx.lose();me.runs++;runStats();let note="";
 if(win){
   const firstWin=!m.bw[bi];
   if(cloudUserId){
@@ -936,8 +937,9 @@ if(id==="login")say("")
 if(["shop","ach","mini","boss","miss","dig","tsu","farm","fish","coll","pen"].includes(id))need();
 document.querySelectorAll(".scr").forEach(s=>s.classList.remove("on"));
 $(["game","bgame","tgame","ngame","vrgame"].includes(id)?id:"s_"+id).classList.add("on");
+if(["menu","game"].includes(id))music(true);else music(false);
 if(id==="shop")shop();if(id==="wallet")walletUI();if(id==="board")board();if(id==="ach")ach();if(id==="admin")admin();if(id==="mini")mini();if(id==="boss")bossScr();if(id==="dig"){mark("dig");digBuild();digUI();hint("Tap or hold the dig button, then sell ore for coins.")}if(id==="tsu")tsuUI();if(id==="farm"){mark("farm");farmUI();seeds();hint("Pick a seed, then tap an empty plot. Crops grow even when you leave.")}if(id==="fish"){mark("fish");fishUI();hint("Press Cast, wait for the bite, then press Reel in fast.")}if(id==="coll")collection();if(id==="srace")$("srStat").textContent="Ready to race?";if(id==="pen"){mark("pen");pkMenu()}if(id==="prof")profile();if(id==="miss")missions();
-if(id==="set"){$("sfx").value=db.set.sfx;$("mus").value=db.set.mus;$("tilt").checked=!!db.set.tilt;$("rm").checked=!!db.set.rm;$("cb").checked=!!db.set.cb;$("gfx").value=db.set.gfx}
+if(id==="set"){$("sfx").value=db.set.sfx;$("mus").value=db.set.mus;$("audioMute").checked=!!db.set.muted;$("tilt").checked=!!db.set.tilt;$("rm").checked=!!db.set.rm;$("cb").checked=!!db.set.cb;$("gfx").value=db.set.gfx}
 if($("hc"))$("hc").checked=!!db.set.hc;if($("lt"))$("lt").checked=!!db.set.lt;applyAccessibility();
 ui()}
 function ui(){if($("s_menu").classList.contains("on"))hub();
@@ -1314,29 +1316,82 @@ b.innerHTML=u.length?"":`<p class="mu" style="padding:16px">No local pilots yet.
 u.forEach((p,i)=>{const r=document.createElement("div");r.className="lb";r.innerHTML=`<span>#${i+1}</span><span>${p.stars?"⭐"+p.stars+" ":""}${esc(p.name)} <small class="mu">${esc(p.title||"Rookie")}</small></span><b class="gold">${p.best}</b><span class="lv">LV ${p.level}</span>`;b.appendChild(r)})
 }
 $("sfx").oninput=e=>{db.set.sfx=+e.target.value;save();beep(660,.1)};
-$("mus").oninput=e=>{db.set.mus=+e.target.value;save()};
+$("mus").oninput=e=>{db.set.mus=+e.target.value;save();if(audioReady&&db.set.mus)music(true);else music(false)};
+$("audioMute").onchange=e=>{db.set.muted=e.target.checked?1:0;save();if(db.set.muted)music(false);else if(audioReady&&($("s_menu").classList.contains("on")||playing))music(true)};
 $("rm").onchange=e=>{db.set.rm=e.target.checked?1:0;save()};$("cb").onchange=e=>{db.set.cb=e.target.checked?1:0;save()};
 function applyAccessibility(){document.body.classList.toggle("ba-high-contrast",!!db.set.hc);document.body.classList.toggle("ba-large-text",!!db.set.lt)}
 $("hc").onchange=e=>{db.set.hc=e.target.checked?1:0;applyAccessibility();save()};$("lt").onchange=e=>{db.set.lt=e.target.checked?1:0;applyAccessibility();save()};
 const MODS={fast:0,nopu:0,frag:0};$("mf").onchange=e=>MODS.fast=e.target.checked?1:0;$("mn").onchange=e=>MODS.nopu=e.target.checked?1:0;$("mr").onchange=e=>MODS.frag=e.target.checked?1:0;
 function expSave(){db.set.lb=Date.now();save();const t=$("sv");t.value=JSON.stringify(db);t.select();try{navigator.clipboard.writeText(t.value).catch(()=>{})}catch(e){}$("svm").textContent="Backup prepared. Copy the text or use Download backup. It includes local account records."}
 function downloadBackup(){try{save();const blob=new Blob([JSON.stringify(db,null,2)],{type:"application/json"}),url=URL.createObjectURL(blob),a=document.createElement("a");a.href=url;a.download="Blitzed_Arcade_Backup_"+new Date().toISOString().slice(0,10)+".json";document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1500);$("svm").textContent="Backup downloaded. Keep it private; it contains account hashes and progress."}catch(e){$("svm").textContent="Could not download automatically. Use Export / copy instead."}}
-function applyBackupObject(o){if(!o||typeof o!=="object"||!o.users||typeof o.users!=="object"||Array.isArray(o.users))throw Error("invalid");if(!confirm("Import this backup and replace the progress currently saved in this browser? Export a backup first if you may need the current save."))return false;db=Object.assign({users:{},cur:null,set:{sfx:70,mus:30,gfx:"high",tilt:0}},o);db.set=Object.assign({sfx:70,mus:30,gfx:"high",tilt:0,rm:0,cb:0,hc:0,lt:0},db.set||{});save();me=db.cur&&db.users[db.cur]||null;ui();applyAccessibility();return true}
+function applyBackupObject(o){if(!o||typeof o!=="object"||!o.users||typeof o.users!=="object"||Array.isArray(o.users))throw Error("invalid");if(!confirm("Import this backup and replace the progress currently saved in this browser? Export a backup first if you may need the current save."))return false;db=Object.assign({users:{},cur:null,set:{sfx:70,mus:30,gfx:"high",tilt:0}},o);db.set=Object.assign({sfx:70,mus:30,muted:0,gfx:"high",tilt:0,rm:0,cb:0,hc:0,lt:0},db.set||{});save();me=db.cur&&db.users[db.cur]||null;ui();applyAccessibility();return true}
 function impSave(){try{const o=JSON.parse($("sv").value);const ok=applyBackupObject(o);$("svm").textContent=ok?"Save restored.":"Import cancelled; current save kept."}catch(e){$("svm").textContent="That doesn't look like a valid backup."}}
 $("backupFile").addEventListener("change",async e=>{const f=e.target.files&&e.target.files[0];if(!f)return;try{const o=JSON.parse(await f.text()),ok=applyBackupObject(o);$("svm").textContent=ok?"Backup file restored.":"Import cancelled; current save kept."}catch(err){$("svm").textContent="Could not read that backup file."}e.target.value=""});
 $("tilt").onchange=async e=>{if(e.target.checked&&window.DeviceOrientationEvent&&DeviceOrientationEvent.requestPermission){try{if(await DeviceOrientationEvent.requestPermission()!=="granted")e.target.checked=false}catch(x){e.target.checked=false}}db.set.tilt=e.target.checked?1:0;save()};
 $("gfx").onchange=e=>{db.set.gfx=e.target.value;save()};
 
-/* ---------- audio ---------- */
-let ac;
-function tone(f,d,ty,v){if(!v)return;
-try{ac=ac||new(window.AudioContext||window.webkitAudioContext)();const o=ac.createOscillator(),gn=ac.createGain();
-o.type=ty;o.frequency.value=f;gn.gain.setValueAtTime(.15*v,ac.currentTime);gn.gain.exponentialRampToValueAtTime(.001,ac.currentTime+d);
-o.connect(gn);gn.connect(ac.destination);o.start();o.stop(ac.currentTime+d)}catch(e){}}
+/* ---------- original arcade audio ---------- */
+let ac=null,audioReady=false,musT=0,mi=0;
+function unlockAudio(){
+  try{
+    ac=ac||(window.AudioContext||window.webkitAudioContext?new(window.AudioContext||window.webkitAudioContext)():null);
+    if(!ac)return;
+    if(ac.state==="suspended")ac.resume();
+    audioReady=true;
+    if($("s_menu")?.classList.contains("on")||playing)music(true);
+  }catch(e){}
+}
+function tone(f,d,ty="sine",v=1){
+  if(!v||db.set.muted)return;
+  try{
+    ac=ac||(window.AudioContext||window.webkitAudioContext?new(window.AudioContext||window.webkitAudioContext)():null);
+    if(!ac)return;
+    if(ac.state==="suspended")ac.resume();
+    const o=ac.createOscillator(),gn=ac.createGain();
+    o.type=ty;o.frequency.setValueAtTime(f,ac.currentTime);
+    gn.gain.setValueAtTime(.12*Math.max(0,Math.min(1,v)),ac.currentTime);
+    gn.gain.exponentialRampToValueAtTime(.001,ac.currentTime+Math.max(.025,d));
+    o.connect(gn);gn.connect(ac.destination);o.start();o.stop(ac.currentTime+Math.max(.025,d));
+  }catch(e){}
+}
 const beep=(f,d,ty="sine")=>tone(f,d,ty,db.set.sfx/100);
-let musT=0,mi=0;const SC=[0,3,5,7,10,12,15,12,10,7,5,3];
-function music(on){clearInterval(musT);musT=0;if(!on)return;
-musT=setInterval(()=>{const v=db.set.mus/100;if(!v||paused)return;tone(220*Math.pow(2,SC[mi%12]/12),.25,"triangle",v*.5);if(mi%4===0)tone(55,.4,"sine",v*.8);mi++},230)}
+const audioSfx={
+  click:()=>beep(520,.045,"triangle"),
+  coin:()=>{beep(880,.07,"sine");setTimeout(()=>beep(1175,.09,"sine"),65)},
+  hit:()=>beep(125,.18,"sawtooth"),
+  boost:()=>{beep(330,.08,"triangle");setTimeout(()=>beep(660,.1,"triangle"),65)},
+  win:()=>{[523,659,784].forEach((n,i)=>setTimeout(()=>beep(n,.16,"triangle"),i*105))},
+  lose:()=>{[392,330,262].forEach((n,i)=>setTimeout(()=>beep(n,.18,"triangle"),i*130))}
+};
+const SC=[0,3,7,10,12,10,7,3,5,8,12,15,14,10,7,5];
+const BASS=[0,0,5,0,3,0,7,0,0,0,5,0,2,0,7,0];
+function music(on){
+  clearInterval(musT);musT=0;
+  if(!on||!audioReady||db.set.muted||!db.set.mus)return;
+  mi=0;
+  musT=setInterval(()=>{
+    const v=(db.set.mus||0)/100;
+    if(!v||db.set.muted||paused||document.hidden)return;
+    const root=196,step=mi%16;
+    tone(root*Math.pow(2,SC[step]/12),.29,"triangle",v*.32);
+    if(step%2===0)tone(98*Math.pow(2,BASS[step]/12),.42,"sine",v*.42);
+    if(step%4===0){
+      const chord=[0,3,7];
+      chord.forEach((n,j)=>tone(392*Math.pow(2,(n+(step>=8?5:0))/12),.62,"sine",v*.10));
+    }
+    mi++;
+  },250);
+}
+document.addEventListener("pointerdown",e=>{
+  unlockAudio();
+  if(e.target.closest("button")&&!e.target.closest("[data-k]"))audioSfx.click();
+  const gameKey=e.target.closest("[data-k]")?.dataset.k;if(gameKey==="a"||gameKey==="b")audioSfx.boost();else if(gameKey)audioSfx.click();
+},{capture:true});
+document.addEventListener("keydown",()=>unlockAudio(),{capture:true});
+document.addEventListener("visibilitychange",()=>{
+  if(document.hidden)music(false);
+  else if(audioReady&&($("s_menu")?.classList.contains("on")||playing))music(true);
+});
 
 /* ---------- game ---------- */
 const cv=$("cv"),cx=cv.getContext("2d"),P={x:0,y:0};
@@ -1363,7 +1418,7 @@ if(cloudUserId&&bi>=0){
 }
 P.x=W/2;keys.l=keys.r=keys.b=keys.a=0;playing=true;paused=false;music(true);
 $("ov").classList.remove("on");last=performance.now();cancelAnimationFrame(raf);raf=requestAnimationFrame(loop)}
-function quit(){playing=false;music(false);paused=false;cancelAnimationFrame(raf);$("ov").classList.remove("on");show("menu")}
+function quit(){playing=false;paused=false;cancelAnimationFrame(raf);$("ov").classList.remove("on");show("menu")}
 function overlay(t,x,label,fn,share){$("oT").textContent=t;$("oX").innerHTML=x;$("oP").textContent=label;$("oP").onclick=fn;$("oS").hidden=!share;$("oS").onclick=()=>shareCard(share);if(!playing)music(false);$("ov").classList.add("on")}
 function shareCard(txt){const c=document.createElement("canvas");c.width=1200;c.height=630;const x=c.getContext("2d"),gr=x.createLinearGradient(0,0,0,630);gr.addColorStop(0,"#10285c");gr.addColorStop(1,"#020611");x.fillStyle=gr;x.fillRect(0,0,1200,630);
 x.fillStyle="#fff";x.font="bold 90px Arial";x.fillText("BLITZED ARCADE",60,150);x.font="bold 70px Arial";x.fillStyle="#ffd84a";x.fillText(txt,60,320);
@@ -1430,7 +1485,7 @@ for(let i=g.rocks.length-1;i>=0;i--){const r=g.rocks[i];
 if(g.inv<=0&&Math.hypot(r.x-P.x,r.y-P.y)<r.s*.85+16*(1-K.hit)){g.rocks.splice(i,1);hit();if(!playing)return}
 else if(r.y>H+r.s){g.rocks.splice(i,1);g.score+=10*M;g.rk++}}
 for(let i=g.coins.length-1;i>=0;i--){const c=g.coins[i];
-if(Math.hypot(c.x-P.x,c.y-P.y)<26){g.coins.splice(i,1);g.got++;g.score+=5*M;beep(880,.08)}
+if(Math.hypot(c.x-P.x,c.y-P.y)<26){g.coins.splice(i,1);g.got++;g.score+=5*M;audioSfx.coin()}
 else if(c.y>H+20)g.coins.splice(i,1)}
 for(let i=g.pus.length-1;i>=0;i--){const p=g.pus[i];p.y+=2.2*dt;
 if(Math.hypot(p.x-P.x,p.y-P.y)<28){g.pus.splice(i,1);if(p.k===0)g.slowT=360;else if(p.k===1)g.dbl=480;else if(p.k===2)g.shield=1;else if(p.k===3){clr(9999);g.shake=10}else g.magT=480;beep(660,.12)}else if(p.y>H+20)g.pus.splice(i,1)}
@@ -1446,7 +1501,7 @@ $("hB").textContent=g.boss?g.B.goal:Math.max(me.best,Math.floor(g.score));$("hL"
 $("hBo").textContent=Math.floor(g.boost);$("hSh").textContent=(g.shield?"🛡️":"")+(g.slowT>0?"⏳":"")+(g.dbl>0?"✨":"")+(g.magT>0?"🧲":"");{const a=AB[me.skin]||AB.NOVA;$("hAb").textContent="⚡ "+a[0]+(g.abcd>0?" "+Math.ceil(g.abcd/60)+"s":" ready")+(g.mode==="attack"?" · "+Math.max(0,60-Math.floor(g.t/60))+"s left":"")}}
 
 async function over(){
-playing=false;if(g.boss)return bossEnd(false);if(g.daily)return dailyEnd();const s=Math.floor(g.score),rec=!g.mode&&s>me.best;
+playing=false;audioSfx.lose();if(g.boss)return bossEnd(false);if(g.daily)return dailyEnd();const s=Math.floor(g.score),rec=!g.mode&&s>me.best;
 let rankedMessage="";
 if(cloudUserId&&!g.mode&&g.scoreSessionPromise){
   try{
