@@ -57,6 +57,12 @@ grant all on public.arcade_moderation_audit to service_role;
 grant usage, select on sequence public.arcade_moderation_actions_id_seq to service_role;
 grant usage, select on sequence public.arcade_moderation_audit_id_seq to service_role;
 
+-- Keep chat readable only to signed-in users; the browser can only read and send messages.
+alter table public.arcade_chat_messages enable row level security;
+revoke all on public.arcade_chat_messages from public, anon, authenticated;
+grant select, insert on public.arcade_chat_messages to authenticated;
+grant all on public.arcade_chat_messages to service_role;
+
 -- RLS helper: only the signed-in user can ask whether their own account may chat.
 create or replace function public.arcade_chat_can_send(p_user_id uuid)
 returns boolean
