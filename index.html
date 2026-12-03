@@ -218,6 +218,75 @@ body.ba-large-text .mu,body.ba-large-text p,body.ba-large-text label{font-size:1
 .career-feature{grid-column:1/-1;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px;padding:16px 20px;border:1px solid #ffbf5266;border-radius:16px;background:radial-gradient(circle at 90% 0%,#ffad3d33,transparent 45%),linear-gradient(120deg,#3a2a20,#10182a)}
 .career-feature b{font-size:16px;color:#ffe2a0}.career-feature span{font-size:12px;color:#d3ddeb}
 @media(max-width:560px){.scr.page .hero{padding:24px 12px}.career-chapter{padding:12px}.house-room{grid-template-columns:repeat(2,minmax(0,1fr))}}
+
+/* BLITZED ARCADE — ALL-GAME VISUAL OVERHAUL */
+:root{--neon-cyan:#69e4ff;--neon-blue:#398cff;--neon-violet:#9a72ff;--neon-gold:#ffd36b;--panel-glass:rgba(8,19,40,.88)}
+.scr.page{position:relative;isolation:isolate}
+.scr.page:before{content:"";position:absolute;inset:0;z-index:-1;pointer-events:none;opacity:.7;background:radial-gradient(ellipse at 12% 4%,#1679bd20,transparent 34%),radial-gradient(ellipse at 92% 22%,#8b42d01b,transparent 32%),linear-gradient(180deg,#08152a55,transparent 65%)}
+.scr.page .hero{position:relative;overflow:hidden;border:1px solid #69cfff55;border-radius:20px;background:radial-gradient(ellipse at 8% 0%,#3bafff3b,transparent 44%),radial-gradient(ellipse at 100% 100%,#9b5bff24,transparent 38%),linear-gradient(135deg,#102c50f2,#090f22f5 72%);box-shadow:0 16px 40px #0008,inset 0 1px #ffffff20}
+.scr.page .hero:after{content:"";position:absolute;inset:0;pointer-events:none;background:linear-gradient(115deg,transparent 30%,#ffffff08 48%,transparent 66%);transform:translateX(-100%);animation:arcadeSheen 9s ease-in-out infinite}
+@keyframes arcadeSheen{0%,65%,100%{transform:translateX(-100%)}82%{transform:translateX(100%)}}
+.scr.page .hero h1{color:#e9f8ff;text-shadow:0 0 18px #48caff88,0 3px 12px #0009;letter-spacing:2px}
+.scr.page .hero p{color:#c8d9ef;line-height:1.65}
+.scr.page .card{position:relative;overflow:hidden;border:1px solid #4d7cb455;border-radius:16px;background:linear-gradient(145deg,#122b4bea,#091427f5 72%);box-shadow:0 12px 30px #0006,inset 0 1px #ffffff13}
+.scr.page .card.item{transition:transform .2s,border-color .2s,box-shadow .2s}
+.scr.page .card.item:hover{transform:translateY(-4px);border-color:#70dfff;box-shadow:0 18px 38px #007dff2b,inset 0 1px #ffffff25}
+.scr.page .grid{gap:14px}
+.scr.page button,.scr button{border:1px solid #ffffff24;border-radius:11px;box-shadow:0 7px 18px #0004,inset 0 1px #ffffff2b;transition:transform .15s,filter .15s,box-shadow .15s}
+.scr.page button:hover,.scr button:hover{filter:brightness(1.13);box-shadow:0 9px 24px #148cff38,inset 0 1px #ffffff40}
+.scr.page button:active,.scr button:active{transform:translateY(1px) scale(.98)}
+.scr.page button.sec{background:linear-gradient(135deg,#243d62,#14233c);border-color:#7195c955}
+.scr.page button.grn{background:linear-gradient(120deg,#0d9d78,#0873a1)}
+.scr.page button.red{background:linear-gradient(120deg,#b83b5a,#762b64)}
+.scr.page .mu, .scr.page small{color:#afc4df}
+.scr.page .gold{color:#ffdc86;text-shadow:0 0 12px #ffb52d55}
+.scr.page .stat,.scr.page .card.stat{background:linear-gradient(145deg,#17375b,#0a172c);border-color:#5b9bc966;box-shadow:inset 0 1px #ffffff18,0 8px 20px #0005}
+.scr.page .stat b,.scr.page .stat strong{color:#e5f8ff;text-shadow:0 0 12px #3bceff55}
+.scr.page .row{gap:10px;align-items:center}
+.scr.page .form input,.scr.page input,.scr.page select,.scr.page textarea{border:1px solid #6d9dcc88;border-radius:10px;background:#08172c;color:#eef8ff;box-shadow:inset 0 2px 8px #0006}
+.scr.page .form input:focus,.scr.page input:focus,.scr.page select:focus{outline:2px solid #57cfff88;outline-offset:1px}
+.scr.page .hud .hb,.scr .hud .hb{border:1px solid #6bcfff66;border-radius:13px;background:linear-gradient(145deg,#071a31ed,#071020e8);box-shadow:0 8px 24px #0009,0 0 20px #178dff26,inset 0 1px #ffffff24;backdrop-filter:blur(12px);color:#eaf8ff}
+.scr .ctl button,.scr .ctl .bo{border:1px solid #a1dfff66;border-radius:14px;background:linear-gradient(145deg,#214a75e8,#10213ceF);box-shadow:0 8px 20px #0008,inset 0 1px #ffffff38;color:#fff;text-shadow:0 1px 5px #000}
+.scr canvas{border:1px solid #71cfff66;border-radius:14px;box-shadow:0 12px 32px #0008,0 0 22px #168dff22}
+#game{background:radial-gradient(ellipse at 50% 20%,#143c68,#050a18 72%)}
+#game canvas{filter:saturate(1.13) contrast(1.04)}
+#bgame{background:radial-gradient(ellipse at 50% 0%,#5db6d9,#17436a 62%,#081a30)!important}
+#bgame canvas{filter:saturate(1.16) contrast(1.04)}
+#tgame{background:radial-gradient(ellipse at 50% 0%,#176d9b,#082c4a 58%,#061629)!important}
+#tgame canvas{filter:saturate(1.18) contrast(1.05)}
+#ngame{background:radial-gradient(ellipse at 50% 0%,#162e56,#060914 75%)!important}
+#vrgame{background:radial-gradient(ellipse at 50% 0%,#29336c,#100d2d 60%,#030611)!important}
+#s_mini .card.item{background:radial-gradient(circle at 100% 0%,#2979b84d,transparent 48%),linear-gradient(145deg,#142f52,#081426);border-color:#4c8fbd88}
+#s_mini .card.item b{color:#e4f8ff}
+#s_boss{background-image:radial-gradient(ellipse at 50% 0%,#4e174a55,transparent 45%)}
+#s_boss .card.item{background:radial-gradient(circle at 90% 0%,#d34c6a40,transparent 48%),linear-gradient(145deg,#321c3c,#0b1022);border-color:#a45b9b77}
+#s_dig{background-image:radial-gradient(ellipse at 50% 0%,#b56a2655,transparent 48%)}
+#s_dig .dbar{height:14px;border-radius:20px;overflow:hidden;border:1px solid #ffd17a88;background:#28190d;box-shadow:inset 0 2px 6px #0009}
+#s_dig #dFill{display:block;height:100%;border-radius:20px;background:linear-gradient(90deg,#e88b26,#ffe27a,#fff3bd);box-shadow:0 0 16px #ffc44c}
+#s_dig .dzone{min-height:132px;border:2px solid #ffcf79;background:radial-gradient(circle at 50% 0%,#ffe8a455,transparent 60%),linear-gradient(145deg,#9b602a,#422612 72%);box-shadow:inset 0 0 45px #ffb12c35,0 12px 30px #0008;color:#fff2cf;font-size:24px}
+#s_tsu{background-image:radial-gradient(ellipse at 50% 0%,#138cc455,transparent 48%)}
+#s_tsu #tHouse{border-color:#70dcff88;background:radial-gradient(ellipse at 50% 0%,#75dfff30,transparent 55%),linear-gradient(145deg,#143b5a,#081629);box-shadow:inset 0 0 30px #2eafff1f,0 12px 28px #0007}
+#s_tsu #tGrid .card{background:linear-gradient(145deg,#153b57,#09172a);border-color:#4fadd077}
+#s_tsu .house-interior{border:1px solid #83e5ff99;border-radius:18px;background:radial-gradient(ellipse at 50% 0%,#75dfff33,transparent 50%),linear-gradient(180deg,#183f5c,#09182a 70%,#64442f 71%);box-shadow:inset 0 0 40px #2eafff25,0 14px 32px #0008}
+#s_tsu .house-room{border:2px solid #83dfff66;border-radius:14px;background:linear-gradient(180deg,#1b4663,#102b42 72%,#79513b 73%,#4a2c22);box-shadow:inset 0 0 24px #0005}
+#s_pen{background-image:radial-gradient(ellipse at 50% 0%,#1c9d6455,transparent 50%)}
+#s_pen .pk-start{border-color:#63d9ff88;background:radial-gradient(ellipse at 50% 0%,#50bfff36,transparent 60%),linear-gradient(145deg,#123c50,#091629);box-shadow:0 18px 42px #0008,inset 0 1px #ffffff22}
+#s_pen .pk-stadium{border:1px solid #ffffff33;border-radius:16px;background:radial-gradient(ellipse at 50% 0%,#ffffff20,transparent 55%),linear-gradient(180deg,#167c54,#07502f 60%,#06291d);box-shadow:inset 0 0 35px #001b0c88,0 10px 24px #0007}
+#s_pen .pk-role{border:1px solid #7bdfff88!important;background:linear-gradient(145deg,#194d70,#10213e)!important;box-shadow:inset 0 1px #ffffff25,0 10px 25px #0008}
+#s_pen #pkGoal{border:5px solid #f4fbff!important;box-shadow:inset 0 0 45px #001b0caa,0 0 26px #2dff9b35}
+#s_srace{background-image:radial-gradient(ellipse at 50% 0%,#4d4ab755,transparent 55%)}
+#s_srace .card{border-color:#a2a0ff77;background:radial-gradient(ellipse at 50% 0%,#827cff22,transparent 65%),linear-gradient(145deg,#1c2851,#0a1126)}
+#s_farm{background-image:radial-gradient(ellipse at 50% 0%,#42a75c44,transparent 48%)}
+#s_farm .card{border-color:#75cb8a66;background:linear-gradient(145deg,#173e32,#0b1c24)}
+#s_fish{background-image:radial-gradient(ellipse at 50% 0%,#159fc455,transparent 50%)}
+#s_fish .card{border-color:#6bdcff77;background:linear-gradient(145deg,#10425b,#081a2c)}
+#s_modes .card.item{background:radial-gradient(circle at 100% 0%,#7755c344,transparent 48%),linear-gradient(145deg,#192d50,#091326)}
+#s_shop .card.item,#s_board .card,#s_ach .card{background:linear-gradient(145deg,#142e4f,#091426);border-color:#5689bb77}
+#s_prof canvas{background:linear-gradient(180deg,#102b4c,#071326);border-radius:14px}
+#s_meteor .card{border-color:#67d7ff77;box-shadow:0 14px 36px #0008}
+@media(max-width:600px){.scr.page .hero{border-radius:15px}.scr.page .grid{gap:10px}.scr.page .card{border-radius:13px}.scr .ctl button{min-width:48px;min-height:48px}}
+@media(prefers-reduced-motion:reduce){.scr.page .hero:after{animation:none}.scr.page .card.item,.scr.page button,.scr button{transition:none}}
+
 </style><style>
 /* GOATED visual pass across the entire game hub and all minigames */
 :root{--shine:#54dcff;--glass:rgba(14,25,48,.88)}
