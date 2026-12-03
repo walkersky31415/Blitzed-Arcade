@@ -201,13 +201,14 @@ Deno.serve(async (req: Request) => {
 
     if (action === "admin_moderation_stats") {
       if (moderator.rank < 3) return json({ error: "Admin Ultimate is required for server-wide statistics" }, 403);
-      const [{ count: players }, { count: online }, { count: openReports }, { count: bans }] = await Promise.all([
+      const [{ count: players }, { count: online }, { count: openReports }, { data: banRows }] = await Promise.all([
         admin.from("profiles").select("id", { count: "exact", head: true }),
         admin.from("profiles").select("id", { count: "exact", head: true }).gte("last_seen_at", new Date(Date.now()-180000).toISOString()),
         admin.from("arcade_player_reports").select("id", { count: "exact", head: true }).eq("status", "open"),
-        admin.from("arcade_moderation_actions").select("id", { count: "exact", head: true }).eq("action_type", "ban").is("revoked_at", null)
+        admin.from("arcade_moderation_actions").select("id,expires_at").eq("action_type", "ban").is("revoked_at", null)
       ]);
-      return json({ players: players || 0, online: online || 0, open_reports: openReports || 0, active_bans: bans || 0 });
+      const activeBans = (banRows || []).filter((b) => !b.expires_at || Date.parse(b.expires_at) > Date.now()).length;
+      return json({ players: players || 0, online: online || 0, open_reports: openReports || 0, active_bans: activeBans });
     }
 
     if (action === "admin_moderation_transactions") {
