@@ -30,7 +30,8 @@ button:active{transform:scale(.97)}
 (()=>{
 "use strict";
 const canvas=document.getElementById("game"),ctx=canvas.getContext("2d"),W=600,H=460,$=id=>document.getElementById(id),rand=(a,b)=>Math.random()*(b-a)+a;
-let scoreSessionId=null,scoreSessionPromise=null,coinSubmitPromise=null;\nlet ship={x:300,y:395},rocks=[],gems=[],powerups=[],particles=[],stars=[],score=0,lives=3,best=0,frame=0,combo=1,comboTimer=0,running=false,paused=false,shield=0,invul=0,keys={},raf=0,last=0,audio=null,drag=false,rockTimer=0,gemTimer=0,powerTimer=0,elapsed=0;
+let scoreSessionId=null,scoreSessionPromise=null,coinSubmitPromise=null;
+let ship={x:300,y:395},rocks=[],gems=[],powerups=[],particles=[],stars=[],score=0,lives=3,best=0,frame=0,combo=1,comboTimer=0,running=false,paused=false,shield=0,invul=0,keys={},raf=0,last=0,audio=null,drag=false,rockTimer=0,gemTimer=0,powerTimer=0,elapsed=0;
 try{best=Number(localStorage.getItem("meteorBest"))||0}catch(e){}
 $("best").textContent=best;
 for(let i=0;i<110;i++)stars.push({x:rand(0,W),y:rand(0,H),s:rand(.5,2)});
@@ -57,7 +58,8 @@ for(let i=powerups.length-1;i>=0;i--){const p=powerups[i];if(Math.hypot(ship.x-p
 particles.forEach(p=>{p.x+=p.vx*dt;p.y+=p.vy*dt;p.life-=dt});particles=particles.filter(p=>p.life>0);if(invul>0)invul-=dt;if(shield>0)shield-=dt;if(comboTimer>0)comboTimer-=dt;else combo=1;score+=dt*.08|0;hud()}
 function loop(t){if(!running||paused)return;const dt=Math.min((t-last)/16.67||1,2);last=t;update(dt);render();if(running)raf=requestAnimationFrame(loop)}
 function start(){cancelAnimationFrame(raf);reset();scoreSessionId=null;coinSubmitPromise=null;scoreSessionPromise=(window.parent&&window.parent!==window&&typeof window.parent.arcadeServer==="function")?window.parent.arcadeServer("score_start",{game_id:"meteor_mayhem"}).then(data=>{scoreSessionId=data.session_id;return scoreSessionId}).catch(err=>{console.warn("Meteor ranked session unavailable",err);return null}):Promise.resolve(null);running=true;paused=false;$("message").textContent="🚀 MISSION ACTIVE — COLLECT CRYSTALS AND SHIELDS!";$("start").textContent="▶ RESTART";$("pause").textContent="Ⅱ PAUSE";sound(600);render();last=0;raf=requestAnimationFrame(loop)}
-$("start").addEventListener("click",start);\n$("backArcade").addEventListener("click",()=>{if(window.parent&&window.parent!==window){window.parent.postMessage({type:"blitzed-meteor-back"},window.location.origin)}else{window.location.href="index.html"}});
+$("start").addEventListener("click",start);
+$("backArcade").addEventListener("click",()=>{if(window.parent&&window.parent!==window){window.parent.postMessage({type:"blitzed-meteor-back"},window.location.origin)}else{window.location.href="index.html"}});
 $("pause").addEventListener("click",()=>{if(!running)return;paused=!paused;if(paused){cancelAnimationFrame(raf);$("message").textContent="⏸ MISSION PAUSED";$("pause").textContent="▶ RESUME"}else{$("message").textContent="🚀 MISSION ACTIVE";$("pause").textContent="Ⅱ PAUSE";last=0;raf=requestAnimationFrame(loop)}});
 document.addEventListener("keydown",e=>{if(["ArrowLeft","ArrowRight"].includes(e.key))e.preventDefault();keys[e.key]=true});document.addEventListener("keyup",e=>{keys[e.key]=false});
 function hold(id,key){const b=$(id);b.addEventListener("pointerdown",e=>{e.preventDefault();keys[key]=true;b.setPointerCapture(e.pointerId)});["pointerup","pointerleave","pointercancel","lostpointercapture"].forEach(ev=>b.addEventListener(ev,()=>keys[key]=false))}
