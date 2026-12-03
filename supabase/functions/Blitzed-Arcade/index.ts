@@ -104,6 +104,12 @@ Deno.serve(async (req: Request) => {
   }
 
   if (action === "admin_tier_purchase") {
+    const { data: currentTier, error: currentTierError } = await admin.from("arcade_admin_tiers")
+      .select("tier,status,billing_type").eq("user_id", user.id).maybeSingle();
+    if (currentTierError) return json({ error: "Could not verify your current admin tier" }, 500);
+    if (currentTier?.status === "active" && currentTier?.billing_type === "one_time") {
+      return json({ error: "You already own a permanent admin tier. Use a one-time coin upgrade instead." }, 409);
+    }
     const tier = typeof payload.tier === "string" ? payload.tier.toLowerCase() : "";
     const requestId = typeof payload.request_id === "string" ? payload.request_id : "";
     if (!["lite", "pro", "ultimate"].includes(tier) || !UUID_RE.test(requestId)) {
