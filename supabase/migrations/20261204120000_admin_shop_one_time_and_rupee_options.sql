@@ -32,6 +32,7 @@ declare
   v_amount_due bigint;
   v_balance bigint;
   v_existing public.arcade_admin_tier_purchases%rowtype;
+  v_existing_next timestamptz;
 begin
   if p_user_id is null or p_request_id is null or p_tier is null
      or p_tier not in ('lite','pro','ultimate') then
@@ -51,11 +52,11 @@ begin
   select * into v_existing from public.arcade_admin_tier_purchases
    where user_id=p_user_id and request_id=p_request_id;
   if found then
-    select tier,status,billing_type,next_billing_at into v_current_tier,v_current_status,v_current_billing,v_amount_due
+    select tier,status,billing_type,next_billing_at into v_current_tier,v_current_status,v_current_billing,v_existing_next
       from public.arcade_admin_tiers where user_id=p_user_id;
     select balance into v_balance from public.arcade_wallets where user_id=p_user_id;
     return jsonb_build_object('success',true,'already_processed',true,'tier',v_current_tier,
-      'status',v_current_status,'billing_type',v_current_billing,'next_billing_at',v_amount_due,
+      'status',v_current_status,'billing_type',v_current_billing,'next_billing_at',v_existing_next,
       'amount_spent',v_existing.amount_spent,'balance',coalesce(v_balance,0));
   end if;
 
