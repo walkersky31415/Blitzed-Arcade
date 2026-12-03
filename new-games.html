@@ -96,7 +96,7 @@ function initGame(){
   case 7:S.x=190;S.y=390;S.ground=390;S.obstacles=[];S.dist=0;S.jumpReady=true;S.lastLand=0;S.combo=0;S.route=0;break;
   case 8:S.x=220;S.y=250;S.gates=[];S.wind=0;S.route=0;S.spawn=20;S.stability=100;S.clouds=[];break;
   case 9:S.lane=1;S.x=450;S.traffic=[];S.tokens=[];S.spawn=15;S.boost=100;S.calls=0;break;
-  case 10:S.x=1;S.y=1;S.map=makeDungeon();S.keys=0;S.relics=0;S.guardians=[{x:7,y:2,dir:1},{x:4,y:7,dir:0}];S.switches=[{x:5,y:5,on:false},{x:7,y:7,on:false}];S.exitOpen=false;break;
+  case 10:S.x=1;S.y=1;S.map=makeDungeon();S.keys=0;S.relics=0;S.items=[{x:2,y:4,kind:"key",got:false},{x:5,y:2,kind:"relic",got:false},{x:7,y:5,kind:"key",got:false},{x:8,y:6,kind:"relic",got:false}];S.guardians=[{x:5,y:1,dir:1},{x:4,y:7,dir:0}];S.switches=[{x:5,y:5,on:false},{x:7,y:6,on:false}];S.exitOpen=false;break;
   case 11:S.x=120;S.y=410;S.order=0;S.orderList=["🥛","🍎","🍞","🧀","🥕","🍌"];S.goods=[];S.spills=[];S.delivered=0;S.spawn=0;for(let i=0;i<6;i++)S.goods.push({x:rand(210,790),y:rand(120,370),kind:i,got:false});break;
  }
 }
@@ -132,6 +132,9 @@ function begin(){
  last=performance.now();raf=requestAnimationFrame(loop);
 }
 function finish(reason){
+ if(!running)return;if(frame<600){S.pendingFinish=reason;return}finalizeFinish(reason);
+}
+function finalizeFinish(reason){
  if(!running)return;running=false;cancelAnimationFrame(raf);
  const k="blitzed_newgame_best_"+game;if(score>best){best=score;localStorage.setItem(k,best)}
  $("best").textContent=best;$("ovTitle").textContent=reason||"WORLD COMPLETE";
@@ -143,7 +146,9 @@ function move(){return{x:(keys.ArrowRight||keys.d?1:0)-(keys.ArrowLeft||keys.a?1
 function loop(t){
  if(!running)return;
  if(paused){draw();raf=requestAnimationFrame(loop);return}
- const dt=clamp((t-last)/16.67,.2,2);last=t;frame+=dt;S.timer-=dt/60;
+ const dt=clamp((t-last)/16.67,.2,2);last=t;frame+=dt;
+ if(S.pendingFinish){if(frame>=600)finalizeFinish(S.pendingFinish);else{draw();raf=requestAnimationFrame(loop)}return}
+ S.timer-=dt/60;
  $("clock").textContent=Math.max(0,Math.ceil(S.timer));if(S.inv>0)S.inv-=dt;
  pollGamepad();update(dt);draw();prevKeys={...keys};
  if(S.timer<=0&&running)finish("TIME UP");
@@ -159,7 +164,7 @@ function update(dt){
  const m=move(),spd=4+level*.1,s=S;
  switch(game){
  case 0: // Cyber City Driver
-  if(m.x)s.lane=clamp(s.lane+m.x*dt*.12,0,2);s.x=150+s.lane*300;
+  if(edge("ArrowLeft")||edge("a"))s.lane=Math.max(0,s.lane-1);if(edge("ArrowRight")||edge("d"))s.lane=Math.min(2,s.lane+1);s.x=150+s.lane*300;
   if(keys[" "]&&s.boost>0)s.boost=Math.max(0,s.boost-1.25*dt);else s.boost=Math.min(100,s.boost+.28*dt);
   s.dist+=dt*(keys[" "]&&s.boost>0?8:5);
   s.spawn-=dt;if(s.spawn<=0){s.traffic.push({lane:Math.floor(rand(0,3)),y:-70,type:Math.random()<.5?"car":"truck",v:rand(2,3.8)});s.spawn=Math.max(12,38-level*1.4)}
@@ -199,8 +204,9 @@ function update(dt){
   if(edge(" ")&&s.shots<5){
    const timing=s.power>36&&s.power<78,keeperGap=Math.abs(s.aim-s.keeper);
    const goal=timing&&keeperGap>58;s.shots++;if(goal){s.goals++;add(110);burst(450+s.aim,165,18,"#ffe27b");s.result="GOAL!";fx(700,.18)}else{s.result=timing?"SAVED!":"OFF TARGET";add(12);fx(180,.12)}
-   s.resultAt=frame;if(s.shots>=5)setTimeout(()=>{if(running)finish("FINAL WHISTLE")},900)
+   s.resultAt=frame;if(s.shots>=5)s.matchComplete=true
   }
+  if(s.matchComplete&&frame>=600)finish("FINAL WHISTLE");
   break;
  case 4: // Galaxy Explorer
   s.x=clamp(s.x+m.x*spd*dt,35,865);s.y=clamp(s.y+m.y*spd*dt,55,470);
@@ -221,7 +227,7 @@ function update(dt){
   if(s.grid.filter(Boolean).length>=12)finish("PARK FULLY BUILT");
   break;
  case 6: // Last Stand shield puzzle, no weapons
-  if(m.x)s.lane=clamp(s.lane+m.x*dt*.15,0,2);s.x=150+s.lane*300;
+  if(edge("ArrowLeft")||edge("a"))s.lane=Math.max(0,s.lane-1);if(edge("ArrowRight")||edge("d"))s.lane=Math.min(2,s.lane+1);s.x=150+s.lane*300;
   s.spawn-=dt;if(s.spawn<=0){s.orbs.push({lane:Math.floor(rand(0,3)),y:-30,v:rand(2,3.5)});s.spawn=Math.max(10,29-level)}
   if(edge(" ")&&s.shieldCD<=0){s.shield=38;s.shieldCD=95;fx(240,.15);burst(s.x,430,14,"#65eaff")}
   s.shield=Math.max(0,s.shield-dt);s.shieldCD=Math.max(0,s.shieldCD-dt);
@@ -251,7 +257,7 @@ function update(dt){
   if(s.route>=12)finish("FLIGHT PLAN COMPLETE");
   break;
  case 9: // City Patrol
-  if(m.x)s.lane=clamp(s.lane+m.x*dt*.13,0,2);s.x=150+s.lane*300;
+  if(edge("ArrowLeft")||edge("a"))s.lane=Math.max(0,s.lane-1);if(edge("ArrowRight")||edge("d"))s.lane=Math.min(2,s.lane+1);s.x=150+s.lane*300;
   if(keys[" "]&&s.boost>0)s.boost-=dt;else s.boost=Math.min(100,s.boost+.22*dt);
   s.spawn-=dt;if(s.spawn<=0){s.traffic.push({lane:Math.floor(rand(0,3)),y:-50,type:Math.random()<.5?"cone":"car"});s.spawn=Math.max(13,35-level)}
   for(const o of s.traffic){o.y+=(keys[" "]&&s.boost>0?4.2:3.1)*dt;if(o.y>560){o.y=-60;o.lane=Math.floor(rand(0,3));add(8)}if(o.lane===s.lane&&Math.abs(o.y-425)<42)hit()}
@@ -264,7 +270,7 @@ function update(dt){
   if(s.moveCD<=0){let dx=Math.sign(m.x),dy=Math.sign(m.y);if((dx||dy)&&s.map[s.y+dy]?.[s.x+dx]===0){s.x+=dx;s.y+=dy;s.moveCD=8;
    for(const it of s.items||[])if(it.x===s.x&&it.y===s.y&&!it.got){it.got=true;if(it.kind==="key")s.keys++;else s.relics++;add(35)}
    for(const sw of s.switches)if(sw.x===s.x&&sw.y===s.y&&!sw.on){sw.on=true;add(45)}
-   if(s.keys>=2&&s.relics>=2&&s.x===8&&s.y===8)finish("VAULT UNLOCKED");
+   if(s.keys>=2&&s.relics>=2&&s.switches.every(v=>v.on)&&s.x===8&&s.y===8)finish("VAULT UNLOCKED");
   }}s.moveCD=Math.max(0,s.moveCD-dt);
   if(frame%44<dt)for(const g of s.guardians){g.x+=g.dir?1:-1;if(g.x<2||g.x>7)g.dir=1-g.dir;if(g.x===s.x&&g.y===s.y)hit()}
   break;
