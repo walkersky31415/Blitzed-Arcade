@@ -407,5 +407,182 @@ Deno.serve(async (req: Request) => {
     });
   }
 
+
+  if (action === "presence_ping") {
+    const { error } = await admin.from("profiles").update({ last_seen_at: new Date().toISOString() }).eq("id", user.id);
+    if (error) return json({ error: "Could not update online status" }, 500);
+    return json({ success: true });
+  }
+
+  if (action === "friend_search") {
+    const term = typeof payload.username === "string" ? payload.username.trim().replace(/^@/, "") : "";
+    if (term.length < 2 || term.length > 16 || !/^[a-zA-Z0-9_ .-]+$/.test(term)) return json({ error: "Enter a username with 2–16 characters" }, 400);
+    const { data: players, error } = await admin.from("profiles").select("id, username, level").ilike("username", `%${term}%`).neq("id", user.id).limit(12);
+    if (error) return json({ error: "Player search failed" }, 500);
+    const ids = (players || []).map((p) => p.id);
+    const { data: existing, error: friendError } = ids.length
+      ? await admin.from("arcade_friendships").select("user_low, user_high").or(`user_low.eq.${user.id},user_high.eq.${user.id}`)
+      : { data: [], error: null };
+    if (friendError) return json({ error: "Could not check existing friendships" }, 500);
+    const friendIds = new Set((existing || []).map((f) => f.user_low === user.id ? f.user_high : f.user_low));
+    return json({ players: (players || []).map((p) => ({ user_id: p.id, username: p.username, level: p.level, is_friend: friendIds.has(p.id) })) });
+  }
+
+  if (action === "friend_send") {
+    const username = typeof payload.username === "string" ? payload.username.trim() : "";
+    if (username.length < 3 || username.length > 16) return json({ error: "Enter a valid username" }, 400);
+    const { data: target, error: targetError } = await admin.from("profiles").select("id, username").ilike("username", username).maybeSingle();
+    if (targetError || !target) return json({ error: "No player found with that username" }, 404);
+    if (target.id === user.id) return json({ error: "You cannot add yourself" }, 400);
+    const low = user.id < target.id ? user.id : target.id, high = user.id < target.id ? target.id : user.id;
+    const [{ data: blocked }, { data: friendship }] = await Promise.all([
+      admin.from("arcade_user_blocks").select("blocker_id").or(`and(blocker_id.eq.${user.id},blocked_id.eq.${target.id}),and(blocker_id.eq.${target.id},blocked_id.eq.${user.id})`).limit(1),
+      admin.from("arcade_friendships").select("user_low").eq("user_low", low).eq("user_high", high).maybeSingle()
+    ]);
+    if (blocked?.length) return json({ error: "Friend requests are unavailable for this player" }, 409);
+    if (friendship) return json({ error: "You are already friends" }, 409);
+    const { data: reverse } = await admin.from("arcade_friend_requests").select("id").eq("sender_id", target.id).eq("receiver_id", user.id).eq("status", "pending").maybeSingle();
+    if (reverse) return json({ error: "This player has already sent you a request. Accept it in Incoming Requests." }, 409);
+    const { error } = await admin.from("arcade_friend_requests").upsert({ sender_id: user.id, receiver_id: target.id, status: "pending", updated_at: new Date().toISOString() }, { onConflict: "sender_id,receiver_id" });
+    if (error) return json({ error: "Could not send friend request" }, 500);
+    return json({ success: true, username: target.username });
+  }
+
+  if (action === "friend_requests") {
+    const [{ data: incoming, error: inError }, { data: outgoing, error: outError }] = await Promise.all([
+      admin.from("arcade_friend_requests").select("id, sender_id, created_at").eq("receiver_id", user.id).eq("status", "pending").order("created_at", { ascending: false }).limit(50),
+      admin.from("arcade_friend_requests").select("id, receiver_id, created_at").eq("sender_id", user.id).eq("status", "pending").order("created_at", { ascending: false }).limit(50)
+    ]);
+    if (inError || outError) return json({ error: "Could not load friend requests" }, 500);
+    const ids = [...(incoming || []).map(x => x.sender_id), ...(outgoing || []).map(x => x.receiver_id)];
+    const { data: profiles } = ids.length ? await admin.from("profiles").select("id, username, level").in("id", ids) : { data: [] };
+    const byId = new Map((profiles || []).map(p => [p.id, p]));
+    return json({
+      incoming: (incoming || []).map(x => ({ request_id: x.id, user_id: x.sender_id, ...(byId.get(x.sender_id) || {}) })),
+      outgoing: (outgoing || []).map(x => ({ request_id: x.id, user_id: x.receiver_id, ...(byId.get(x.receiver_id) || {}) }))
+    });
+  }
+
+  if (action === "friend_respond") {
+    const requestId = typeof payload.request_id === "string" ? payload.request_id : "";
+    const decision = payload.decision;
+    if (!UUID_RE.test(requestId) || !["accept", "decline", "cancel"].includes(String(decision))) return json({ error: "Invalid friend request action" }, 400);
+    const { data: request, error: lookupError } = await admin.from("arcade_friend_requests").select("*").eq("id", requestId).eq("status", "pending").maybeSingle();
+    if (lookupError || !request) return json({ error: "This request is no longer available" }, 404);
+    const allowed = decision === "cancel" ? request.sender_id === user.id : request.receiver_id === user.id;
+    if (!allowed) return json({ error: "You cannot change this request" }, 403);
+    const status = decision === "accept" ? "accepted" : decision === "decline" ? "declined" : "cancelled";
+    const { error } = await admin.from("arcade_friend_requests").update({ status, updated_at: new Date().toISOString() }).eq("id", requestId);
+    if (error) return json({ error: "Could not update friend request" }, 500);
+    if (decision === "accept") {
+      const low = request.sender_id < request.receiver_id ? request.sender_id : request.receiver_id;
+      const high = request.sender_id < request.receiver_id ? request.receiver_id : request.sender_id;
+      const { error: addError } = await admin.from("arcade_friendships").upsert({ user_low: low, user_high: high }, { onConflict: "user_low,user_high" });
+      if (addError) return json({ error: "Request accepted, but the friendship could not be created. Please refresh." }, 500);
+    }
+    return json({ success: true, status });
+  }
+
+  if (action === "friends_list") {
+    const { data: links, error } = await admin.from("arcade_friendships").select("user_low,user_high,created_at").or(`user_low.eq.${user.id},user_high.eq.${user.id}`).order("created_at", { ascending: false });
+    if (error) return json({ error: "Could not load friends" }, 500);
+    const ids = (links || []).map(f => f.user_low === user.id ? f.user_high : f.user_low);
+    const { data: profiles, error: pError } = ids.length ? await admin.from("profiles").select("id,username,level,last_seen_at").in("id", ids) : { data: [], error: null };
+    if (pError) return json({ error: "Could not load friend profiles" }, 500);
+    const byId = new Map((profiles || []).map(p => [p.id, p]));
+    const friends = ids.map(id => {
+      const p = byId.get(id) || {};
+      return { user_id: id, username: p.username || "Player", level: p.level || 1, online: !!p.last_seen_at && Date.now() - new Date(p.last_seen_at).getTime() < 180000 };
+    });
+    return json({ friends });
+  }
+
+  if (action === "friend_remove" || action === "friend_block") {
+    const targetId = typeof payload.user_id === "string" ? payload.user_id : "";
+    if (!UUID_RE.test(targetId) || targetId === user.id) return json({ error: "Invalid player" }, 400);
+    const low = user.id < targetId ? user.id : targetId, high = user.id < targetId ? targetId : user.id;
+    if (action === "friend_block") {
+      const { error } = await admin.from("arcade_user_blocks").upsert({ blocker_id: user.id, blocked_id: targetId }, { onConflict: "blocker_id,blocked_id" });
+      if (error) return json({ error: "Could not block this player" }, 500);
+      await admin.from("arcade_friend_requests").update({ status: "cancelled", updated_at: new Date().toISOString() }).or(`and(sender_id.eq.${user.id},receiver_id.eq.${targetId}),and(sender_id.eq.${targetId},receiver_id.eq.${user.id})`).eq("status", "pending");
+    }
+    const { error: removeError } = await admin.from("arcade_friendships").delete().eq("user_low", low).eq("user_high", high);
+    if (removeError) return json({ error: "Could not update friendship" }, 500);
+    return json({ success: true });
+  }
+
+  if (action === "friend_profile") {
+    const targetId = typeof payload.user_id === "string" ? payload.user_id : "";
+    if (!UUID_RE.test(targetId) || targetId === user.id) return json({ error: "Invalid player" }, 400);
+    const low = user.id < targetId ? user.id : targetId, high = user.id < targetId ? targetId : user.id;
+    const { data: friendship } = await admin.from("arcade_friendships").select("user_low").eq("user_low", low).eq("user_high", high).maybeSingle();
+    if (!friendship) return json({ error: "You can only view profiles of accepted friends" }, 403);
+    const [{ data: profile }, { data: scores }, { data: save }] = await Promise.all([
+      admin.from("profiles").select("id,username,level").eq("id", targetId).maybeSingle(),
+      admin.from("arcade_verified_scores").select("game_id,score").eq("user_id", targetId).order("score", { ascending: false }).limit(50),
+      admin.from("game_saves").select("save_data").eq("user_id", targetId).maybeSingle()
+    ]);
+    const player = save?.save_data?.player || {};
+    const bestByGame = new Map();
+    for (const row of scores || []) bestByGame.set(row.game_id, Math.max(bestByGame.get(row.game_id) || 0, Number(row.score)));
+    return json({ profile: { username: profile?.username || "Player", level: profile?.level || 1, best_score: Number(player.best || 0), total_score: Number(player.total || 0), runs: Number(player.runs || 0), achievements: Array.isArray(player.ach) ? player.ach.length : 0, top_scores: [...bestByGame.entries()].sort((a,b)=>b[1]-a[1]).slice(0,10).map(([game_id,score])=>({game_id,score})) } });
+  }
+
+  if (action === "friend_leaderboard") {
+    const { data: links, error } = await admin.from("arcade_friendships").select("user_low,user_high").or(`user_low.eq.${user.id},user_high.eq.${user.id}`);
+    if (error) return json({ error: "Could not load friend leaderboard" }, 500);
+    const ids = [user.id, ...(links || []).map(f => f.user_low === user.id ? f.user_high : f.user_low)];
+    const { data: scores, error: scoreError } = await admin.from("arcade_verified_scores").select("user_id,game_id,score").in("user_id", ids).order("score", { ascending: false }).limit(250);
+    if (scoreError) return json({ error: "Could not load friend scores" }, 500);
+    const { data: profiles } = await admin.from("profiles").select("id,username").in("id", ids);
+    const names = new Map((profiles || []).map(p => [p.id, p.username || "Player"]));
+    const best = new Map();
+    for (const row of scores || []) { const key = row.user_id + ":" + row.game_id; if (!best.has(key)) best.set(key, { username: names.get(row.user_id) || "Player", game_id: row.game_id, score: Number(row.score) }); }
+    return json({ scores: [...best.values()].sort((a,b)=>b.score-a.score).slice(0,100) });
+  }
+
+  if (action === "friend_invite") {
+    const targetId = typeof payload.user_id === "string" ? payload.user_id : "";
+    const gameId = typeof payload.game_id === "string" ? payload.game_id : "";
+    if (!UUID_RE.test(targetId) || !/^[a-z0-9_-]{1,48}$/i.test(gameId)) return json({ error: "Choose a valid friend and game" }, 400);
+    const low = user.id < targetId ? user.id : targetId, high = user.id < targetId ? targetId : user.id;
+    const { data: friendship } = await admin.from("arcade_friendships").select("user_low").eq("user_low", low).eq("user_high", high).maybeSingle();
+    if (!friendship) return json({ error: "You can only invite accepted friends" }, 403);
+    const { error } = await admin.from("arcade_friend_invites").insert({ sender_id: user.id, receiver_id: targetId, game_id: gameId });
+    if (error) return json({ error: "Could not send game invite" }, 500);
+    return json({ success: true });
+  }
+
+  if (action === "friend_invites") {
+    const { data: invites, error } = await admin.from("arcade_friend_invites").select("id,sender_id,game_id,created_at").eq("receiver_id", user.id).eq("status", "pending").order("created_at", { ascending: false }).limit(30);
+    if (error) return json({ error: "Could not load game invites" }, 500);
+    const ids = (invites || []).map(x => x.sender_id);
+    const { data: profiles } = ids.length ? await admin.from("profiles").select("id,username").in("id", ids) : { data: [] };
+    const names = new Map((profiles || []).map(p => [p.id, p.username || "Player"]));
+    return json({ invites: (invites || []).map(x => ({ ...x, username: names.get(x.sender_id) || "Player" })) });
+  }
+
+  if (action === "friend_invite_respond") {
+    const inviteId = typeof payload.invite_id === "string" ? payload.invite_id : "";
+    const decision = payload.decision;
+    if (!UUID_RE.test(inviteId) || !["accept","decline"].includes(String(decision))) return json({ error: "Invalid game invite" }, 400);
+    const { data, error } = await admin.from("arcade_friend_invites").update({ status: decision }).eq("id", inviteId).eq("receiver_id", user.id).eq("status", "pending").select("id,game_id").maybeSingle();
+    if (error || !data) return json({ error: "This invite is no longer available" }, 404);
+    return json({ success: true, game_id: data.game_id, accepted: decision === "accept" });
+  }
+
+  if (action === "friend_donate") {
+    const targetId = typeof payload.user_id === "string" ? payload.user_id : "";
+    const amount = Number(payload.amount);
+    const requestId = typeof payload.request_id === "string" ? payload.request_id : "";
+    if (!UUID_RE.test(targetId) || targetId === user.id || !UUID_RE.test(requestId) || !Number.isSafeInteger(amount) || amount < 1 || amount > 1000000) {
+      return json({ error: "Enter a positive whole number from 1 to 1,000,000 coins" }, 400);
+    }
+    const { data, error } = await admin.rpc("transfer_arcade_coins_to_friend", { p_sender_id: user.id, p_receiver_id: targetId, p_amount: amount, p_request_id: requestId });
+    if (error) { console.error("Friend coin transfer failed", error.message); return json({ error: "Coin donation could not be completed" }, 500); }
+    if (!data?.success) return json(data, 409);
+    return json(data);
+  }
+
   return json({ error: "Unknown action" }, 400);
 });
