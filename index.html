@@ -1320,8 +1320,10 @@ async function runPaidModeration(player,kind,hours=0){
  if(kind==="chat"){
   try{
    const d=await arcadeServer("admin_moderation_chat",{target_user_id:player.user_id}),messages=Array.isArray(d.messages)?d.messages:[];
-   const nl=String.fromCharCode(10),lines=messages.map(m=>new Date(m.created_at).toLocaleString()+" · "+(m.sender_id===player.user_id?"PLAYER":"OTHER")+": "+m.content.slice(0,300)+" · ID "+m.id).join(nl+nl);
+   const rank={lite:1,pro:2,ultimate:3}[me?.adminTier]||0,nl=String.fromCharCode(10);
+   const lines=messages.map(m=>new Date(m.created_at).toLocaleString()+" · "+(m.sender_id===player.user_id?"PLAYER":"OTHER")+": "+m.content.slice(0,300)+(rank>=2?" · ID "+m.id:"")).join(nl+nl);
    if(!lines){hint("No chat history found.");return}
+   if(rank<2){alert("Recent chat history for "+player.username+nl+nl+lines);return}
    const chosen=prompt("Recent chat history for "+player.username+nl+nl+lines+nl+nl+"Paste a message ID to remove it, or leave blank:");
    if(chosen&&/^[0-9a-f-]{36}$/i.test(chosen)){
     const reason=prompt("Reason for removing this message (3–500 characters):")||"";
