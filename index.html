@@ -681,7 +681,7 @@ const infl=k=>(me&&me.inf&&me.inf[k])||0,infm=k=>1+INFS[k][4]*infl(k),infc=k=>Ma
 function infUpd(k){const e=INFE[k];if(!e)return;const c=infc(k);e.l.textContent="Lv "+infl(k);e.c.textContent="Next: 🪙 "+fmt(c);e.b.disabled=me.coins<c}
 function infCard(k,G,after){const[n,t]=INFS[k],d=document.createElement("div"),b=document.createElement("button");d.className="card item";d.style.borderColor="#ffd84a";
 d.innerHTML=`<b>${n} <small class="gold"></small></b><span class="mu">${t}. Never ends: every level costs ${INFS[k][3]}x more, so you can never buy it all.</span><span class="gold"></span>`;
-INFE[k]={l:d.querySelector("small"),c:d.querySelectorAll("span")[1],b};b.textContent="Buy ∞ level";b.onclick=()=>{const c=infc(k);if(me.coins<c)return;me.coins-=c;(me.inf=me.inf||{})[k]=infl(k)+1;checkAch();persist();ui();after()};d.appendChild(b);G.appendChild(d);infUpd(k)}
+INFE[k]={l:d.querySelector("small"),c:d.querySelectorAll("span")[1],b};b.textContent="Buy ∞ level";b.onclick=()=>{const c=infc(k);spendCoins(c,"infinite_"+k,"Infinite upgrade "+k,()=>{(me.inf=me.inf||{})[k]=infl(k)+1;checkAch();after()})};d.appendChild(b);G.appendChild(d);infUpd(k)}
 const pc=v=>Math.round(v*100)+"%";
 const perk=k=>k.spd?`+${pc(k.spd)} speed · +${pc(k.coin)} coins`+(k.hit?` · ${pc(k.hit)} smaller hitbox`:"")+(k.boost?` · boost lasts ${pc(k.boost)} longer`:""):"No bonuses (starter ship)";
 const sk=()=>(SK[me.skin]||SK.NOVA)[2];
@@ -699,7 +699,7 @@ else if(t===1){a=r(12)+2;b=r(12)+2;q=a+" × "+b;ans=a*b}
 else{a=r(12)+3;b=r(12)+3;c=r(50);q=a+" × "+b+" + "+c;ans=a*b+c}
 return{t:"What is "+q+"?",ans}}
 function mini(keep){const m=mg();
-for(const k of["m","s","g","r","y","w","n","e"]){const left=me.admin?99:MG_MAX-m[k];const rewardLabel=cloudUserId?(k==="m"?"server-verified +40 coins":"no server coin reward yet"):"+"+MG_REWARD+" coins per correct answer";$("q"+k+"L").textContent=left+" of "+MG_MAX+" left today · "+rewardLabel;$("q"+k+"B").disabled=left<=0}
+for(const k of["m","s","g","r","y","w","n","e"]){const left=me.admin?99:MG_MAX-m[k];const rewardLabel=cloudUserId?"shared server-wallet reward":"+"+MG_REWARD+" coins per correct answer";$("q"+k+"L").textContent=left+" of "+MG_MAX+" left today · "+rewardLabel;$("q"+k+"B").disabled=left<=0}
 {const B=$("qInfBox");B.innerHTML="";infCard("mini",B,()=>mini(true))}if(!keep)$("qBox").hidden=true}
 function quiz(k){
 const m=mg();if(!me.admin&&m[k]>=MG_MAX)return;mark("mini");
@@ -746,7 +746,7 @@ if(cloudUserId&&k==="m"){
 }
 const n=Math.min(m[k],4);m[k]++;persist();
 const end=(ok,ans)=>{A.querySelectorAll("button,input").forEach(x=>x.disabled=true);
-if(ok){me.qs=(me.qs||0)+1;const sb=Math.min(5,me.qs-1)*10,gain=Math.floor((MG_REWARD+sb)*infm("mini"));awardCoins(gain);ms().st.qz++;me.qzT=(me.qzT||0)+1;R.className="grn2 pop";R.textContent=cloudUserId?"Correct! This quiz mode does not award server coins yet.":"Correct! +"+gain+" coins"+(sb?" (streak x"+me.qs+")":"")}else{me.qs=0;R.className="err pop";R.textContent="Not quite. The answer was "+ans+"."}
+if(ok){me.qs=(me.qs||0)+1;const sb=Math.min(5,me.qs-1)*10,gain=Math.floor((MG_REWARD+sb)*infm("mini"));awardCoins(gain);ms().st.qz++;me.qzT=(me.qzT||0)+1;R.className="grn2 pop";R.textContent=cloudUserId?"Correct! +"+gain+" coins queued for your shared wallet.":"Correct! +"+gain+" coins"+(sb?" (streak x"+me.qs+")":"")}else{me.qs=0;R.className="err pop";R.textContent="Not quite. The answer was "+ans+"."}
 persist();ui();mini(true)};
 if(k==="m"){const q=mathQ(n),i=document.createElement("input"),b=document.createElement("button");
 T.textContent=q.t;i.type="number";i.inputMode="numeric";i.placeholder="Your answer";b.textContent="Submit";
@@ -803,7 +803,7 @@ function bossScr(){const G=$("bossGrid"),m=mg();G.innerHTML="";
 {const d=document.createElement("div"),b=document.createElement("button");d.className="card item";
 d.innerHTML=`<b>🎟️ Boss Pass</b><span class="mu">Play any boss as many times as you want, every day. After your first win of the day, repeat wins pay 10% of the reward.</span><span class="gold">${me.bpass?"Owned":"🪙 1,000,000"}</span>`;
 b.textContent=me.bpass?"Owned":"Buy Boss Pass";b.disabled=!!me.bpass||me.coins<BPASS;
-b.onclick=()=>{if(me.bpass||me.coins<BPASS)return;me.coins-=BPASS;me.bpass=1;persist();ui();bossScr()};d.appendChild(b);G.appendChild(d)}
+b.onclick=()=>{if(me.bpass||me.coins<BPASS)return;spendCoins(BPASS,"boss_pass","Boss Pass",()=>{me.bpass=1;bossScr()})};d.appendChild(b);G.appendChild(d)}
 infCard("boss",G,bossScr);
 BOSS.forEach((B,i)=>{const open=bossOpen(i),un=me.admin||me.bpass,left=un?99:BOSS_TRIES-m.bt[i],won=!!m.bw[i]&&!un,d=document.createElement("div"),b=document.createElement("button");
 d.className="card item";
@@ -870,10 +870,10 @@ function cat(o,key,sel,ic){const G=$("shopGrid"),f=Object.keys(o)[0],list=me[key
 for(const[n,p]of Object.entries(o)){const own=list.includes(n),on=(me[sel]||f)===n,d=document.createElement("div"),b=document.createElement("button");
 d.className="card item";d.innerHTML=`<b>${ic} ${n}</b><span class="gold">${own?(on?"Equipped":"Owned"):p===Infinity?"Earn it in the game":"🪙 "+p}</span>`;
 b.textContent=own?(on?"Selected":"Select"):"Buy";b.disabled=on||(!own&&me.coins<p);
-b.onclick=()=>{if(!own){if(me.coins<p)return;me.coins-=p;list.push(n)}me[sel]=n;done()};d.appendChild(b);G.appendChild(d)}}
+b.onclick=()=>{if(!own){if(p===Infinity||!spendCoins(p,"cosmetic_"+sel+"_"+n.toLowerCase(),"Cosmetic "+n,()=>{list.push(n);me[sel]=n;done()}))return;return}me[sel]=n;done()};d.appendChild(b);G.appendChild(d)}}
 function prestigeCard(){const G=$("shopGrid"),d=document.createElement("div"),b=document.createElement("button"),ok=BASE.every(k=>me.skins.includes(k))&&Object.keys(UP).every(k=>lv(k)>=5);
 d.className="card item";d.innerHTML=`<b>⭐ Prestige (${me.stars||0})</b><span class="mu">Own all 6 starter skins and take every upgrade to level 5. Reset coins, starter skins and upgrades for a permanent star: +5% coins and +2% score each.</span>`;
-b.textContent=ok?"Prestige now":"Requirements not met";b.disabled=!ok||!!me.admin;
+b.textContent=cloudUserId?"Prestige unavailable for shared accounts":ok?"Prestige now":"Requirements not met";b.disabled=!ok||!!me.admin||!!cloudUserId;
 b.onclick=()=>{me.stars=(me.stars||0)+1;me.coins=100;me.up={};me.skins=me.skins.filter(k=>!BASE.includes(k)||k==="NOVA");if(!me.skins.includes(me.skin))me.skin="NOVA";done()};
 d.appendChild(b);G.appendChild(d)}
 const AC={"FIRST FLIGHT":["Complete a run",m=>m.runs>=1],"COIN COLLECTOR":["Hold 1,000 coins",m=>m.coins>=1000],"SKIN COLLECTOR":["Own 3 skins",m=>m.skins.length>=3],"UPGRADE MASTER":["Buy 5 upgrade levels",m=>sum(m.up)>=5],"HIGH SCORER":["Score 2,000 in one run",m=>m.best>=2000],"RICH PILOT":["Hold 10,000 coins",m=>m.coins>=1e4,500],"BOSS HUNTER":["Defeat Boss I",m=>(m.bd||[]).includes(0),500],"BOSS MASTER":["Defeat Boss II",m=>(m.bd||[]).includes(1),1500],"BOSS SLAYER":["Defeat Boss III",m=>(m.bd||[]).includes(2),5000],"ASCENDED":["Prestige once",m=>(m.stars||0)>=1,1000],"STAR COMMANDER":["Reach 3 prestige stars",m=>(m.stars||0)>=3,3000],"UNTOUCHABLE":["Beat a boss without being hit",m=>m.fl&&m.fl.ut,3000],"PURE SKILL":["Go 60 seconds without boosting",m=>m.fl&&m.fl.nb,800],"QUIZ WHIZ":["Answer 50 quiz questions correctly",m=>(m.qzT||0)>=50,600],"DEEP DIVER":["Dig 10,000 m in Dig to the Core",m=>m.dig&&m.dig.max>=1e4,500],"CORE REACHED":["Reach the Earth's core",m=>m.dig&&m.dig.coreDone,5000],"FIRST WIN":["Win a race in Nitro Run",m=>m.nitro&&Object.values(m.nitro.ev||{}).some(v=>v>=2),500],"GARAGE KING":["Own 3 cars in Nitro Run",m=>m.nitro&&Object.keys(m.nitro.own||{}).length>=3,1500],"LEGEND CUP":["Podium the Legend Final in Nitro Run",m=>m.nitro&&(m.nitro.ev||{})[7]>=1,5000],"TREASURE HUNTER":["Find all 8 rare ores while digging",m=>m.dig&&m.dig.col&&m.dig.col.length>=8,3000],"BOSS EMPEROR":["Defeat Boss IV",m=>(m.bd||[]).includes(3),10000],"SHARPSHOOTER":["Score 5 out of 5 in Penalty Kings",m=>m.pk&&m.pk.best>=5,1000],"PENALTY KING":["Score 50 goals in Penalty Kings",m=>m.pk&&m.pk.goals>=50,2000],"INFINITY BEGINS":["Buy 10 ∞ upgrade levels across the games",m=>sum(m.inf||{})>=10,5000],"TO INFINITY":["Buy 100 ∞ upgrade levels",m=>sum(m.inf||{})>=100,50000],"SPACE RACER":["Win a Space Race",m=>(m.srw||0)>=1,800]};
@@ -990,7 +990,6 @@ async function arcadeServer(action, payload={}){
   return data;
 }
 
-let walletSpendBusy=false;
 function spendCoins(amount,itemId,reason,apply){
  const cost=Math.floor(Number(amount));
  if(!me||!Number.isSafeInteger(cost)||cost<1||cost>1000000000000||me.coins<cost)return false;
@@ -1163,6 +1162,7 @@ async function restoreCloudSession(){
 }
 
 async function logout(){
+  if(walletSpendBusy){hint("Please wait for the wallet purchase to finish before logging out.");return}
   try{await supabaseClient.auth.signOut()}catch(err){console.warn("Sign-out issue:",err)}
   if(cloudSaveTimer){clearTimeout(cloudSaveTimer);cloudSaveTimer=null}
   cloudUserId=null;serverOwnedItems=[];serverWalletBalance=null;me=null;db.cur=null;save();show("menu");
@@ -1215,7 +1215,7 @@ function filterAdminPlayers(){
 function done(){checkAch();persist();ui();shop()}
 function shop(){
 const g=$("shopGrid");g.innerHTML="";
-$("shopNote").textContent=me.guest?"Guest mode: you start with 5,000 coins to test. Purchases aren't saved.":cloudUserId?"Secure wallet: Math Quiz rewards and skin purchases are server-verified. Other game rewards are not yet credited to your secure wallet.":"Spend coins on skins and upgrades.";
+$("shopNote").textContent=me.guest?"Guest mode: you start with 5,000 coins to test. Purchases aren't saved.":cloudUserId?"Shared wallet: signed-in game rewards and purchases are recorded on the server. Open Wallet to view your transaction history.":"Spend coins on skins and upgrades. Guest balances stay on this device.";
 for(const[n,[p,c,k]]of Object.entries(SK)){
 const own=cloudUserId&&p>0?serverOwnedItems.includes("skin_"+n.toLowerCase()):me.skins.includes(n),sel=me.skin===n,d=document.createElement("div");d.className="card item";
 d.innerHTML=`<div class="sw" style="background:${c};box-shadow:0 0 24px ${c}">🚀</div><b>${n}</b><small class="mu">${perk(k)}<br>⚡ Ability: ${(AB[n]||[""])[0]}</small><span class="gold">${own?(sel?"Equipped":"Owned"):p===Infinity?"Reward: beat "+(n==="TITAN"?"Boss IV":"Boss II"):"🪙 "+p}</span>`;
@@ -1249,12 +1249,12 @@ for(const[n,[p,t]]of Object.entries(UP)){
 const l=rawl(n),cost=Math.floor(p*(l+1)*(l>=5?3:1)*(l>=10?Math.pow(1.6,l-9):1)),max=false,d=document.createElement("div");d.className="card item";
 d.innerHTML=`<b>⚡ ${n}</b><span class="mu">${t}</span><span>Level ${l}${l>10?" (returns shrink past level 10)":""}</span><span class="gold">🪙 ${fmt(cost)}</span>`;
 const b=document.createElement("button");b.textContent=max?"Maxed":"Upgrade";b.disabled=max||me.coins<cost;
-b.addEventListener("click",()=>{if(max||me.coins<cost)return;me.coins-=cost;me.up[n]=l+1;done()});
+b.addEventListener("click",()=>{if(max||me.coins<cost)return;spendCoins(cost,"upgrade_"+n.toLowerCase().replace(/\s+/g,"_"),n,()=>{me.up[n]=l+1;done()})});
 d.appendChild(b);g.appendChild(d)}
 cat(BG,"bgs","bg","🌌");cat(TT,"tts","title","🏷️");abilityCard();prestigeCard();infCard("sd",$("shopGrid"),shop)}
 function abilityCard(){const G=$("shopGrid"),d=document.createElement("div"),b=document.createElement("button"),l=(me.abl||{})[me.skin]||0,p=Math.floor(1000*(l+1)*(l>=5?Math.pow(1.5,l-4):1)),a=AB[me.skin]||AB.NOVA;
 d.className="card item";d.innerHTML=`<b>⚡ ${a[0]} upgrade</b><span class="mu">Equipped ship ability, level ${l}. Each level: -8% cooldown (down to a minimum) and +10% blast size. Never ends.</span>`;
-b.textContent="Upgrade · 🪙 "+fmt(p);b.disabled=me.coins<p;b.onclick=()=>{if(me.coins<p)return;me.coins-=p;(me.abl=me.abl||{})[me.skin]=l+1;done()};d.appendChild(b);G.appendChild(d)}
+b.textContent="Upgrade · 🪙 "+fmt(p);b.disabled=me.coins<p;b.onclick=()=>{if(me.coins<p)return;spendCoins(p,"ability_"+me.skin.toLowerCase(),"Ship ability upgrade",()=>{(me.abl=me.abl||{})[me.skin]=l+1;done()})};d.appendChild(b);G.appendChild(d)}
 function ach(){
 const g=$("achGrid");g.innerHTML="";
 for(const[n,[t,,r]]of Object.entries(AC)){const u=me.ach.includes(n),d=document.createElement("div");d.className="card";
@@ -1602,7 +1602,7 @@ if(Math.abs(z.x-bp.x)<.7&&Math.abs(z.y-bp.y)<1.6&&bhurt<=0){bhurt=1;bhp--;beep(1
 if(bhp<=0){bhp=10;bT=0;bz=[];bp.x=Math.floor(BWd/2);bp.y=0;while(!bsolid(bp.x,bp.y))bp.y++;bp.y-=2;bmsg("You were knocked out! Back to spawn at dawn.")}}
 if(bm.d&&!bplace&&z.cd<=0&&breach(tx,ty)&&tx+.5>z.x-.3&&tx+.5<z.x+1&&ty+.5>z.y-.2&&ty+.5<z.y+2){z.cd=.4;z.hp-=1+me.bc.tool*.5;if(z.hp<=0){const g=5*(me.bc.tool+1);awardCoins(g);ui();bmsg("Zombie defeated! +"+g+" coins")}}}
 bz=bz.filter(z=>z.hp>0)}
-function bInf(){const c=infc("blk");if(me.coins<c)return bmsg("∞ Master Pickaxe needs 🪙 "+fmt(c));me.coins-=c;(me.inf=me.inf||{}).blk=infl("blk")+1;persist();ui();bmsg("∞ Master Pickaxe is now level "+infl("blk")+"!")}
+function bInf(){const c=infc("blk");if(me.coins<c)return bmsg("∞ Master Pickaxe needs 🪙 "+fmt(c));spendCoins(c,"infinite_blk","Infinite Master Pickaxe",()=>{(me.inf=me.inf||{}).blk=infl("blk")+1;bmsg("∞ Master Pickaxe is now level "+infl("blk")+"!")})}
 function bHud(){const c=me.bc;$("bInf").textContent="∞ Lv "+infl("blk")+" · 🪙 "+fmt(infc("blk"));$("bI").innerHTML=`🪙 ${me.coins.toLocaleString()} · ${PICK[c.tool][0]} · ${bNight()?"🌙":"☀️"} ❤️${bhp}<br>`+HOT.map((id,i)=>`${i===bsel?"<b>":""}[${i+1}] ${BK[id][0]} ${c.inv[id]||0}${i===bsel?"</b>":""}`).join(" · ")+`<br>Ores: coal ${c.inv[4]||0}, iron ${c.inv[5]||0}, gold ${c.inv[6]||0}, diamond ${c.inv[7]||0}`+(bmsgT?`<br><span class="gold">${bmsgT}</span>`:"")}
 const bh=(x,y)=>{const t=Math.sin(x*127.1+y*311.7)*43758.5453;return t-Math.floor(t)};
 function bTile(id,x,y,X,Y){const v=bh(x,y),ore=id>=4&&id<=7;bx.fillStyle=ore?"#7d7f87":BK[id][1];bx.fillRect(X,Y,TS,TS);
@@ -1648,12 +1648,12 @@ const tCap=()=>12+4*tb().up.k,tOwn=()=>tb().own.reduce((a,b)=>a+b,0),tInc=()=>tb
 let T=null,tRun=false,tW=0,tH=0,traf=0,tlast=0;
 function tsuUI(){const G=$("tGrid"),b=tb();G.innerHTML="";
 const card=(h,t,l,dis,fn)=>{const d=document.createElement("div"),k=document.createElement("button");d.className="card item";d.innerHTML=`<b>${h}</b><span class="mu">${t}</span>`;k.textContent=l;k.disabled=dis;k.onclick=()=>{fn();persist();ui();tsuUI()};d.appendChild(k);G.appendChild(d)};
-BR.forEach((r,i)=>{const p=Math.round(r[2]*600);card(r[1]+" "+r[0],`Owned ${b.own[i]} · earns ${r[2]} coins/s each`,"Buy · 🪙 "+p.toLocaleString(),tOwn()>=tCap()||me.coins<p,()=>{if(tOwn()<tCap()&&me.coins>=p){me.coins-=p;b.own[i]++}})});
+BR.forEach((r,i)=>{const p=Math.round(r[2]*600);card(r[1]+" "+r[0],`Owned ${b.own[i]} · earns ${r[2]} coins/s each`,"Buy · 🪙 "+p.toLocaleString(),tOwn()>=tCap()||me.coins<p,()=>{if(tOwn()<tCap()&&me.coins>=p)spendCoins(p,"brainrot_"+i,"Brainrot "+r[0],()=>{b.own[i]++;tsuUI()})})});
 BR.forEach((r,i)=>{const sv=Math.round(r[2]*600*.4);card("💰 Sell "+r[1]+" "+r[0],"You own "+b.own[i]+". Sell one for 🪙 "+sv.toLocaleString()+" (40% of the buy price).","Sell one",b.own[i]<1,()=>{if(b.own[i]>0){b.own[i]--;awardCoins(sv);}})});
 {const tot=b.own.reduce((a,n,i)=>a+Math.max(0,n-1)*Math.round(BR[i][2]*600*.4),0);card("💰 Sell all duplicates","Keep one of each, sell the rest.","Sell · 🪙 "+fmt(tot),tot<1,()=>{b.own.forEach((n,i)=>{if(n>1){awardCoins((n-1)*Math.round(BR[i][2]*600*.4));b.own[i]=1}})})}
 BR.slice(0,5).forEach((r,i)=>card("🔄 Merge "+r[1]+" x3","Combine 3 "+r[0]+" into 1 "+BR[i+1][0]+" "+BR[i+1][1],"Merge",b.own[i]<3,()=>{if(b.own[i]>=3){b.own[i]-=3;b.own[i+1]++}}));
 [["s","👟 Sneakers","+8% run speed per level",300,1.6,Infinity],["c","🎒 Carry","Carry +1 brainrot per level",1500,3,Infinity],["k","🏠 Base slots","+4 brainrot slots per level",500,1.8,Infinity]].forEach(([k,n,t,base,g,mx])=>{const l=b.up[k],p=Math.floor(base*Math.pow(g,l));
-card(n,t+" · level "+l+" (never ends)","Upgrade · 🪙 "+fmt(p),me.coins<p,()=>{if(l<mx&&me.coins>=p){me.coins-=p;b.up[k]++}})});
+card(n,t+" · level "+l+" (never ends)","Upgrade · 🪙 "+fmt(p),me.coins<p,()=>{if(l<mx&&me.coins>=p)spendCoins(p,"brainrot_upgrade_"+k,"Brainrot "+n,()=>{b.up[k]++;tsuUI()})})});
 infCard("tsu",G,tsuUI);houseUI();$("tSt").textContent=`Slots ${tOwn()} / ${tCap()} · income 🪙 ${tInc().toFixed(1)} per second (earned while you're running)`}
 function houseUI(){
  const b=tb();b.ho=b.ho||[0];b.hs=b.hs||0;b.house=b.house||Array(BR.length).fill(0);
@@ -1668,7 +1668,7 @@ function houseUI(){
  '<div class="row" style="margin:10px 0"><button onclick="toggleHouse()">'+(b.houseOpen?'← Leave house':'🚪 Enter house · Arrange brainrots')+'</button><span class="mu">🏠 '+b.ho.length+' house styles owned</span></div>'+
  (b.houseOpen?'<div class="house-interior"><div style="text-align:center;margin-bottom:12px"><b style="font-size:18px;letter-spacing:2px">YOUR BRAINROT MANSION</b><p class="mu">Choose which brainrots live on your display stands. Rearrange them whenever you want.</p></div><div class="house-room">'+slots+'</div><h3 style="margin:16px 0 10px">YOUR COLLECTION</h3><div class="house-room">'+inventory+'</div></div>':'<div style="background:radial-gradient(ellipse at 50% 0%,#ffffff55,transparent 50%),linear-gradient(145deg,'+st[1]+',#07152b);border:4px solid '+st[2]+';border-radius:16px;padding:16px;text-align:center;box-shadow:inset 0 0 28px #0005"><div style="font-size:48px">🏠</div><b>YOUR HOME · '+placed+' brainrots on display</b><div class="mu" style="margin-top:6px">Enter to decorate the rooms and place your collection.</div></div>')+
  '<span class="mu" style="display:block;text-align:center;margin-top:10px">'+(b.own.every(n=>n>0)?"✅ Full collection bonus: +20% income":"Collect one of every brainrot for +20% income")+'</span><div class="row" id="tHS"></div>';
- HS.forEach((h,i)=>{const own=b.ho.includes(i),k=document.createElement("button");k.className=b.hs===i?"":"sec";k.textContent=own?(b.hs===i?"✔ "+h[0]:h[0]):h[0]+" · 🪙 "+h[3].toLocaleString();k.disabled=!own&&me.coins<h[3];k.onclick=()=>{if(!own){me.coins-=h[3];b.ho.push(i)}b.hs=i;persist();ui();tsuUI()};$("tHS").appendChild(k)})
+ HS.forEach((h,i)=>{const own=b.ho.includes(i),k=document.createElement("button");k.className=b.hs===i?"":"sec";k.textContent=own?(b.hs===i?"✔ "+h[0]:h[0]):h[0]+" · 🪙 "+h[3].toLocaleString();k.disabled=!own&&me.coins<h[3];k.onclick=()=>{if(!own){if(!spendCoins(h[3],"house_style_"+i,"House style "+h[0],()=>{b.ho.push(i);b.hs=i;tsuUI()}))return;return}b.hs=i;persist();ui();tsuUI()};$("tHS").appendChild(k)})
 }
 function toggleHouse(){const b=tb();b.houseOpen=!b.houseOpen;houseUI()}
 function housePlace(i,delta){const b=tb();b.house=b.house||Array(BR.length).fill(0);if(delta>0&&b.house[i]<b.own[i]&&b.house.reduce((a,n)=>a+n,0)<tCap())b.house[i]++;if(delta<0&&b.house[i]>0)b.house[i]--;persist();ui();houseUI()}
@@ -1854,7 +1854,7 @@ const U=$("pkUp");U.innerHTML="";
 [["b","👟 Boots","Wider green zone on the shot timing bar",200],["p","💥 Power","Improve your chance of scoring",250]].forEach(([k,n,t,base])=>{
 const l=f[k],c=Math.floor(base*Math.pow(1.8,l)),d=document.createElement("div"),bt=document.createElement("button");
 d.className="card item";d.innerHTML=`<b>${n}</b><span class="mu">${t} · level ${l} (never ends)</span>`;
-bt.textContent="Upgrade · 🪙 "+fmt(c);bt.disabled=me.coins<c;bt.onclick=()=>{me.coins-=c;f[k]++;persist();ui();penUI()};d.appendChild(bt);U.appendChild(d)
+bt.textContent="Upgrade · 🪙 "+fmt(c);bt.disabled=me.coins<c;bt.onclick=()=>{spendCoins(c,"penalty_upgrade_"+k,"Penalty Kings "+n,()=>{f[k]++;penUI()})};d.appendChild(bt);U.appendChild(d)
 });
 infCard("pen",U,penUI)
 }
@@ -1902,7 +1902,7 @@ const fg=()=>me.farm=me.farm||{plots:Array(6).fill(null),lv:0,sel:0},fdur=c=>CRO
 function seeds(){const f=fg(),R2=$("fSeeds");R2.innerHTML="";CROPS.forEach((c,i)=>{const b=document.createElement("button");b.className=i===f.sel?"":"sec";b.textContent=c[1]+" "+c[0]+" · 🪙 "+c[4];b.onclick=()=>{f.sel=i;seeds()};R2.appendChild(b)})}
 function ready(p){return p&&Date.now()>=p.t+fdur(p.c)}
 function harvest(i){activeRewardSource="farm";const f=fg(),p=f.plots[i];if(!ready(p))return 0;const g=Math.floor(CROPS[p.c][3]*fmul()*infm("farm"));awardCoins(g);f.plots[i]=null;return g}
-function plant(i){const f=fg(),c=CROPS[f.sel][4];if(f.plots[i]||me.coins<c)return false;me.coins-=c;f.plots[i]={c:f.sel,t:Date.now()};return true}
+function plant(i){const f=fg(),c=CROPS[f.sel][4];if(f.plots[i]||me.coins<c)return false;return spendCoins(c,"farm_seed_"+f.sel,"Plant "+CROPS[f.sel][0],()=>{f.plots[i]={c:f.sel,t:Date.now()};fdone()})}
 function fdone(){checkAch();persist();ui();farmUI()}
 function collectEggs(){activeRewardSource="farm";const f=fg(),h=f.hens||0,n=Math.min(Math.floor((Date.now()-(f.eggT||Date.now()))/60000*h),h*30);awardCoins(Math.floor(n*8*fmul()*infm("farm")));f.eggT=Date.now()}
 function farmAll(){const f=fg();f.plots.forEach((_,i)=>harvest(i));fdone()}
@@ -1913,11 +1913,11 @@ f.plots.forEach((p,i)=>{const b=P.children[i];b.innerHTML=!p?"<span style=\"font
 $("fSt").textContent="🪙 "+me.coins.toLocaleString()+" · "+f.plots.length+" plots · Greenhouse level "+f.lv+" · harvest value x"+fmul().toFixed(2);
 const U=$("fUp");U.innerHTML="";const card=(h,t,l,dis,fn)=>{const d=document.createElement("div"),b=document.createElement("button");d.className="card item";d.innerHTML=`<b>${h}</b><span class="mu">${t}</span>`;b.textContent=l;b.disabled=dis;b.onclick=()=>{fn();fdone()};d.appendChild(b);U.appendChild(d)};
 const pc=Math.floor(200*Math.pow(1.7,f.plots.length-6)),gc=Math.floor(300*Math.pow(1.8,f.lv));
-card("🟫 New plot","Every extra plot costs more, forever.","Buy · 🪙 "+fmt(pc),me.coins<pc,()=>{me.coins-=pc;f.plots.push(null)});
-card("🏡 Greenhouse","Crops grow 8% faster per level (down to 5% of the time). Never ends.","Upgrade · 🪙 "+fmt(gc),me.coins<gc,()=>{me.coins-=gc;f.lv++});
+card("🟫 New plot","Every extra plot costs more, forever.","Buy · 🪙 "+fmt(pc),me.coins<pc,()=>{spendCoins(pc,"farm_plot","New farm plot",()=>{f.plots.push(null);fdone()})});
+card("🏡 Greenhouse","Crops grow 8% faster per level (down to 5% of the time). Never ends.","Upgrade · 🪙 "+fmt(gc),me.coins<gc,()=>{spendCoins(gc,"farm_greenhouse","Greenhouse upgrade",()=>{f.lv++;fdone()})});
 infCard("farm",U,farmUI);
 {const h=f.hens||0,hc=Math.floor(150*Math.pow(1.5,h)),eg=Math.min(Math.floor((Date.now()-(f.eggT||Date.now()))/60000*h),h*30);
-card("🐔 Chicken coop","Each hen lays an egg a minute (8 coins each, up to 30 per hen). Hens: "+h+".","Buy hen · 🪙 "+fmt(hc),me.coins<hc,()=>{collectEggs();me.coins-=hc;f.hens=h+1;f.eggT=Date.now()});
+card("🐔 Chicken coop","Each hen lays an egg a minute (8 coins each, up to 30 per hen). Hens: "+h+".","Buy hen · 🪙 "+fmt(hc),me.coins<hc,()=>{spendCoins(hc,"farm_hen","Chicken coop hen",()=>{collectEggs();f.hens=h+1;f.eggT=Date.now();fdone()})});
 card("🥚 Eggs ready",eg+" eggs waiting.","Collect · 🪙 "+Math.floor(eg*8*fmul()*infm("farm")),eg<1,()=>collectEggs())}}
 setInterval(()=>{if(me&&$("s_farm").classList.contains("on"))farmUI()},1000);
 /* ---------- Lucky Fishing ---------- */
@@ -1933,9 +1933,9 @@ function fishUI(){const f=fig();$("fSt2").textContent="🪙 "+me.coins.toLocaleS
 $("fLog").textContent=FISH.map(x=>f.caught[x[0]]?x[1]+" "+x[0]+" ×"+f.caught[x[0]]:"").filter(Boolean).join(" ");
 const U=$("fiUp");U.innerHTML="";const p=Math.floor(100*Math.pow(2.2,f.rod)),d=document.createElement("div"),b=document.createElement("button");
 d.className="card item";d.innerHTML=`<b>🎣 Better rod</b><span class="mu">Finds rarer fish and gives you more time to reel in. Level ${f.rod}. Never ends.</span>`;
-b.textContent="Upgrade · 🪙 "+fmt(p);b.disabled=me.coins<p;b.onclick=()=>{me.coins-=p;f.rod++;persist();ui();fishUI()};d.appendChild(b);U.appendChild(d);
+b.textContent="Upgrade · 🪙 "+fmt(p);b.disabled=me.coins<p;b.onclick=()=>{spendCoins(p,"fish_rod","Fishing rod upgrade",()=>{f.rod++;fishUI()})};d.appendChild(b);U.appendChild(d);
 const d2=document.createElement("div"),b2=document.createElement("button");d2.className="card item";d2.innerHTML=`<b>🪱 Bait</b><span class="mu">Doubles your chance of rare fish on one cast. You have ${f.bait||0}.</span>`;
-b2.textContent="Buy 3 · 🪙 45";b2.disabled=me.coins<45;b2.onclick=()=>{me.coins-=45;f.bait=(f.bait||0)+3;persist();ui();fishUI()};d2.appendChild(b2);U.appendChild(d2);infCard("fish",U,fishUI)}
+b2.textContent="Buy 3 · 🪙 45";b2.disabled=me.coins<45;b2.onclick=()=>{spendCoins(45,"fish_bait","Fishing bait pack",()=>{f.bait=(f.bait||0)+3;fishUI()})};d2.appendChild(b2);U.appendChild(d2);infCard("fish",U,fishUI)}
 /* ---------- Profile ---------- */
 function profile(){const m=me||def("Guest",""),h=m.hist||[];
 $("pfTxt").innerHTML=`<h2>${m.stars?"⭐"+m.stars+" ":""}${esc(m.name)} <small class="mu">${esc(m.title||"Rookie")}</small></h2><p class="mu">🪙 ${m.coins.toLocaleString()} coins · best score ${m.best} · total score ${m.total} · runs ${m.runs}</p><p class="mu">Bosses beaten ${(m.bd||[]).length}/4 · deepest dig ${fmt((m.dig&&m.dig.max)||0)} m · rebirths ${(m.dig&&m.dig.rb)||0} · rare finds ${(m.dig&&m.dig.col&&m.dig.col.length)||0}/8 · races won ${Object.values((m.nitro&&m.nitro.ev)||{}).filter(v=>v>=2).length} · achievements ${m.ach.length}/${Object.keys(AC).length} · chest keys ${m.keys||0} · ∞ levels ${sum(m.inf||{})}</p>`;
@@ -1967,17 +1967,17 @@ if(d.bag>=dcap()-1e-9){if(!d.auto)return dmsg("Bag full! Sell your ore.");sellOr
 const L=DL[dl(d.d)],add=Math.min(m*dheat(dl(d.d))/L[2],dcap()-d.bag);d.bag+=add;d.bv+=add*L[3];d.d+=add;d.max=Math.max(d.max,d.d);ms().st.dg+=add;if((d.ne-=add)<=0){d.ne=40+Math.random()*80;cave(d,dl(d.d),L)}
 for(let i=1;i<=dl(d.d);i++)if(!d.lr.includes(i)){d.lr.push(i);awardCoins(DL[i][5]);dmsg("New layer: "+DL[i][0]+"! +"+DL[i][5].toLocaleString()+" coins");ui()}
 if(d.d>=CORE){d.d=CORE;d.core=1;if(!d.coreDone){d.coreDone=1;awardCoins(100000);const t=me.tts=me.tts||["Rookie"];if(!t.includes("Core Digger"))t.push("Core Digger");dmsg("YOU REACHED THE CORE! +100,000 coins and the Core Digger title.")}checkAch();persist();ui()}}
-let dynT=0;function dynamite(){if(Date.now()<dynT)return dmsg("Dynamite is recharging…");if(me.coins<50)return dmsg("You need 50 coins.");me.coins-=50;dynT=Date.now()+8000;digBy(dpw()*20);beep(90,.3,"sawtooth");ui();digUI();dmsg("💥 BOOM! 20 digs in one go.")}
+let dynT=0;function dynamite(){if(Date.now()<dynT)return dmsg("Dynamite is recharging…");if(me.coins<50)return dmsg("You need 50 coins.");spendCoins(50,"dig_power_burst","Dig power burst",()=>{dynT=Date.now()+8000;digBy(dpw()*20);beep(90,.3,"sawtooth");digUI();dmsg("💥 BOOM! 20 digs in one go.")})}
 function digFx(){const B=$("dBtn"),col=DL[dl(dg().d)][4];for(let k=0;k<6;k++){const i=document.createElement("i");i.className="chip";i.style.cssText="--c:"+col+";--dx:"+((Math.random()-.5)*160|0)+"px;--dy:"+((Math.random()-.8)*120|0)+"px";B.appendChild(i);setTimeout(()=>i.remove(),650)}}
 function digClick(){digFx();digBy(dpw());if(++dN%3===0)beep(150+Math.random()*60,.05,"square")}
 function digBuild(){const G=$("dUp");if(G.children.length)return;
 $("dBar").style.background="linear-gradient(90deg,"+DL.map((L,i)=>L[4]+" "+pos(L[1])+"% "+(i+1<DL.length?pos(DL[i+1][1]):100)+"%").join(",")+")";
 const card=(h,t,fn)=>{const c=document.createElement("div"),b=document.createElement("button");c.className="card item";c.innerHTML=`<b>${h}</b><span class="mu">${t}</span><span class="lvl"></span>`;b.onclick=()=>{fn();digUI()};c.appendChild(b);G.appendChild(c);return[c.querySelector(".lvl"),b]};
-for(const k of Object.keys(DUP))dRef[k]=card(DUP[k][0],DUP[k][1],()=>{const d=dg(),p=dcost(k);if(me.coins>=p){me.coins-=p;d.u[k]++;ui()}});
-dRef.auto=card("💸 Auto-sell","Sells your ore automatically when the bag is full. One-time purchase.",()=>{const d=dg();if(!d.auto&&me.coins>=400){me.coins-=400;d.auto=1;ui()}});
+for(const k of Object.keys(DUP))dRef[k]=card(DUP[k][0],DUP[k][1],()=>{const d=dg(),p=dcost(k);if(me.coins>=p)spendCoins(p,"dig_upgrade_"+k,"Dig upgrade "+k,()=>{d.u[k]++;digUI()})});
+dRef.auto=card("💸 Auto-sell","Sells your ore automatically when the bag is full. One-time purchase.",()=>{const d=dg();if(!d.auto&&me.coins>=400)spendCoins(400,"dig_auto_sell","Dig auto-sell upgrade",()=>{d.auto=1;digUI()})});
 dRef.rb=card("🔁 Rebirth","Reach the core, then restart with a permanent +25% dig power and cash.",()=>{const d=dg();if(!d.core)return;d.rb++;Object.assign(d,{d:0,bag:0,bv:0,u:{S:0,B:0,D:0,A:0,C:0},core:0,auto:0});dmsg("Reborn! Bonus is now x"+dmul().toFixed(2))});
 infCard("dig",$("dUp"),digUI);
-dRef.tool=card("🛠️ Pickaxe","Better pickaxes add permanent dig power.",()=>{const d=dg(),n=TOOLS[d.tool+1];if(n){if(me.coins>=n[1]){me.coins-=n[1];d.tool++;ui()}}else{const c=Math.floor(50000*Math.pow(1.6,d.tx||0));if(me.coins>=c){me.coins-=c;d.tx=(d.tx||0)+1;ui()}}});
+dRef.tool=card("🛠️ Pickaxe","Better pickaxes add permanent dig power.",()=>{const d=dg(),n=TOOLS[d.tool+1];if(n){if(me.coins>=n[1])spendCoins(n[1],"dig_pickaxe_"+(d.tool+1),"Pickaxe "+n[0],()=>{d.tool++;digUI()})}else{const c=Math.floor(50000*Math.pow(1.6,d.tx||0));if(me.coins>=c)spendCoins(c,"dig_pickaxe_polish","Pickaxe polish",()=>{d.tx=(d.tx||0)+1;digUI()})}});
 const b=$("dBtn"),stop=()=>{clearInterval(dHold);dHold=0};
 b.addEventListener("pointerdown",e=>{e.preventDefault();digClick();stop();dHold=setInterval(digClick,200)});
 ["pointerup","pointerleave","pointercancel"].forEach(ev=>b.addEventListener(ev,stop))}
