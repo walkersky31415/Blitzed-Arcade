@@ -214,7 +214,7 @@ Deno.serve(async (req: Request) => {
 
   if (action === "score_start") {
     const gameId = typeof payload.game_id === "string" ? payload.game_id : "";
-    if (!["space_dodger", "meteor_mayhem"].includes(gameId)) return json({ error: "This game is not enabled for ranked scores yet" }, 400);
+    if (!["space_dodger", "meteor_mayhem"].includes(gameId) && !/^boss_(?:[0-9]|1[0-5])$/.test(gameId)) return json({ error: "This game is not enabled for ranked scores yet" }, 400);
     const { data, error } = await admin.rpc("issue_arcade_score_session", { p_user_id: user.id, p_game_id: gameId });
     if (error) {
       console.error("Score session issue failed", error.message);
@@ -240,6 +240,28 @@ Deno.serve(async (req: Request) => {
       return json({ error: "Could not validate this score" }, 500);
     }
     if (!data?.success) return json(data, 409);
+    return json(data);
+  }
+
+  if (action === "wallet_reward") {
+    const source = typeof payload.source === "string" ? payload.source : "";
+    const amount = Number(payload.amount);
+    const requestId = typeof payload.request_id === "string" ? payload.request_id : "";
+    if (!/^[a-z_]{1,24}$/.test(source) || !UUID_RE.test(requestId) ||
+        !Number.isSafeInteger(amount) || amount < 1 || amount > 100000) {
+      return json({ error: "A valid game reward request is required" }, 400);
+    }
+    const { data, error } = await admin.rpc("grant_arcade_game_reward", {
+      p_user_id: user.id,
+      p_source: source,
+      p_amount: amount,
+      p_request_id: requestId,
+    });
+    if (error) {
+      console.error("Game wallet reward failed", error.message);
+      return json({ error: "Could not credit this game reward" }, 500);
+    }
+    if (!data?.success) return json(data, 429);
     return json(data);
   }
 
