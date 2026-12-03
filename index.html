@@ -1010,7 +1010,7 @@ function spendCoins(amount,itemId,reason,apply){
     persist();ui();
     if($("s_wallet")?.classList.contains("on"))walletUI();
    })
-   .catch(err=>{hint(err.message||"Purchase failed. No coins were removed.")})
+   .catch(err=>{hint(err.message||"Could not confirm the purchase. Refresh Wallet before retrying.")})
    .finally(()=>{walletSpendBusy=false});
   return true;
  }
@@ -1232,8 +1232,8 @@ b.addEventListener("click",async()=>{
   if(own){me.skin=n;done();return}
   if(me.coins<p)return;
   if(cloudUserId&&p>0){
-    if(!Number.isFinite(p))return;
-    b.disabled=true;b.textContent="Processing…";
+    if(!Number.isFinite(p)||walletSpendBusy)return;
+    walletSpendBusy=true;b.disabled=true;b.textContent="Processing…";
     try{
       const result=await buyServerSkin(n);
       me.coins=Number(result.balance);
@@ -1245,9 +1245,9 @@ b.addEventListener("click",async()=>{
       hint(n+" purchased and saved to your account.");
     }catch(err){
       console.error("Server skin purchase failed:",err);
-      hint(err.message||"Purchase failed. Your coins were not changed.");
+      hint(err.message||"Purchase failed. Refresh Wallet before trying again.");
       b.disabled=false;b.textContent="Buy";
-    }
+    }finally{walletSpendBusy=false}
     return;
   }
   me.coins-=p;me.skins.push(n);me.skin=n;done();
