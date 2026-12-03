@@ -76,7 +76,7 @@ Deno.serve(async (req: Request) => {
     return { owner: false, rank: active ? (ranks[row?.tier || ""] || 0) : 0, tier: active ? row?.tier : null };
   };
 
-  const allowedWhileBanned = ["profile", "admin_status", "admin_tier_status", "moderation_status", "report_player"];
+  const allowedWhileBanned = ["profile", "wallet", "inventory", "admin_status", "admin_tier_status", "moderation_status", "report_player"];
   if (!allowedWhileBanned.includes(action)) {
     const { data: ownerCheck, error: ownerCheckError } = await admin.rpc("is_arcade_coin_admin", { p_user_id: user.id });
     if (ownerCheckError) return json({ error: "Could not verify account status" }, 500);
