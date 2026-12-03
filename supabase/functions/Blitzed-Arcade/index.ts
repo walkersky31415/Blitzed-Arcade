@@ -160,6 +160,46 @@ Deno.serve(async (req: Request) => {
     return json({ wallet, transactions: transactions || [] });
   }
 
+  if (action === "wallet_prestige_reset") {
+    const requestId = typeof payload.request_id === "string" ? payload.request_id : "";
+    if (!UUID_RE.test(requestId)) return json({ error: "A valid prestige reset request is required" }, 400);
+    const { data, error } = await admin.rpc("prestige_reset_arcade_wallet", {
+      p_user_id: user.id,
+      p_request_id: requestId,
+    });
+    if (error) {
+      console.error("Prestige wallet reset failed", error.message);
+      return json({ error: "Prestige reset could not be completed" }, 500);
+    }
+    if (!data?.success) return json(data, 409);
+    return json(data);
+  }
+
+  if (action === "wallet_spend") {
+    const amount = Number(payload.amount);
+    const itemId = typeof payload.item_id === "string" ? payload.item_id : "";
+    const reason = typeof payload.reason === "string" ? payload.reason.trim() : "";
+    const requestId = typeof payload.request_id === "string" ? payload.request_id : "";
+    if (!Number.isSafeInteger(amount) || amount < 1 || amount > 1000000000000 ||
+        !/^[a-z0-9_]{1,64}$/.test(itemId) || !UUID_RE.test(requestId) ||
+        reason.length < 3 || reason.length > 60) {
+      return json({ error: "A valid wallet purchase is required" }, 400);
+    }
+    const { data, error } = await admin.rpc("spend_arcade_coins", {
+      p_user_id: user.id,
+      p_amount: amount,
+      p_item_id: itemId,
+      p_reason: reason,
+      p_request_id: requestId,
+    });
+    if (error) {
+      console.error("Wallet purchase failed", error.message);
+      return json({ error: "Wallet purchase could not be completed" }, 500);
+    }
+    if (!data?.success) return json(data, 409);
+    return json(data);
+  }
+
   if (action === "inventory") {
     const { data, error } = await admin.from("arcade_inventory")
       .select("item_id, acquired_at").eq("user_id", user.id).order("acquired_at", { ascending: true });
