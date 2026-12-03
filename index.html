@@ -1125,9 +1125,10 @@ async function completeCloudSignIn(user){
     loadServerInventory()
   ]);
   // Both owner access and purchasable player-admin rank come from the server.
-  let adminStatus={is_admin:false},adminTierStatus={tier:null,is_owner:false};
+  let adminStatus={is_admin:false},adminTierStatus={tier:null,is_owner:false},moderationStatus={muted:false,banned:false};
   try{[adminStatus,adminTierStatus]=await Promise.all([arcadeServer("admin_status"),arcadeServer("admin_tier_status")]);}
   catch(err){console.warn("Server admin status is not available yet:",err);}
+  try{moderationStatus=await arcadeServer("moderation_status")}catch(err){console.warn("Moderation status is not available yet:",err)}
   const stored=cloudSave&&cloudSave.player&&typeof cloudSave.player==="object"?cloudSave.player:null;
   const player=stored||def(profile?.username||user.user_metadata?.username||user.email?.split("@")[0]||"Pilot","");
   player.email=user.email||"";
@@ -1149,6 +1150,7 @@ async function completeCloudSignIn(user){
   player.adminTier=adminTierStatus?.tier||null;
   player.adminTierStatus=adminTierStatus?.status||null;
   player.adminTierNextBillingAt=adminTierStatus?.next_billing_at||null;
+  player.moderationStatus=moderationStatus;
   cloudUserId=user.id;
   window.__blitzedCloudUserId=user.id;
   window.__blitzedMe=player;
@@ -1158,6 +1160,8 @@ async function completeCloudSignIn(user){
   save();
   fin();
   ui();
+  if(moderationStatus?.banned)hint("Your account is currently suspended. "+(moderationStatus.restrictions?.find(x=>x.action_type==="ban")?.reason||""));
+  else if(moderationStatus?.muted)hint("Your chat access is temporarily muted.");
 }
 
 async function auth(create){
