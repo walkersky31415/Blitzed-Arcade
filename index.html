@@ -811,7 +811,7 @@ d.className="card item";
 d.innerHTML=`<b>👹 ${B.n}</b><span class="mu">${B.game} boss encounter · Reach ${B.goal.toLocaleString()} points</span><span class="gold">Reward 🪙 ${B.rw.toLocaleString()}${B.skin?" + "+B.skin+" skin":""}${B.title?" + "+B.title+" title":""}</span><span class="mu">${!open?"Locked: beat "+BOSS[i-1].n:won?"Defeated today":un?"Unlimited attempts":"Attempts left today: "+left}</span>`;
 b.className="red";b.textContent="⚔️ Fight";b.disabled=!open||left<=0||won;b.onclick=()=>start(i);d.appendChild(b);G.appendChild(d)})}
 async function bossEnd(win){
-const B=g.B,bi=g.bi,m=mg(),RW=Math.floor(B.rw*infm("boss"));playing=false;me.runs++;runStats();let note="";
+const B=g.B,bi=g.bi,m=mg(),RW=Math.floor(B.rw*infm("boss"));playing=false;if(win)audioSfx.win();else audioSfx.lose();me.runs++;runStats();let note="";
 if(win){
   const firstWin=!m.bw[bi];
   if(cloudUserId){
@@ -1385,7 +1385,7 @@ function music(on){
 document.addEventListener("pointerdown",e=>{
   unlockAudio();
   if(e.target.closest("button")&&!e.target.closest("[data-k]"))audioSfx.click();
-  if(e.target.closest("[data-k]"))audioSfx.boost();
+  const gameKey=e.target.closest("[data-k]")?.dataset.k;if(gameKey==="a"||gameKey==="b")audioSfx.boost();else if(gameKey)audioSfx.click();
 },{capture:true});
 document.addEventListener("keydown",()=>unlockAudio(),{capture:true});
 document.addEventListener("visibilitychange",()=>{
@@ -1485,7 +1485,7 @@ for(let i=g.rocks.length-1;i>=0;i--){const r=g.rocks[i];
 if(g.inv<=0&&Math.hypot(r.x-P.x,r.y-P.y)<r.s*.85+16*(1-K.hit)){g.rocks.splice(i,1);hit();if(!playing)return}
 else if(r.y>H+r.s){g.rocks.splice(i,1);g.score+=10*M;g.rk++}}
 for(let i=g.coins.length-1;i>=0;i--){const c=g.coins[i];
-if(Math.hypot(c.x-P.x,c.y-P.y)<26){g.coins.splice(i,1);g.got++;g.score+=5*M;beep(880,.08)}
+if(Math.hypot(c.x-P.x,c.y-P.y)<26){g.coins.splice(i,1);g.got++;g.score+=5*M;audioSfx.coin()}
 else if(c.y>H+20)g.coins.splice(i,1)}
 for(let i=g.pus.length-1;i>=0;i--){const p=g.pus[i];p.y+=2.2*dt;
 if(Math.hypot(p.x-P.x,p.y-P.y)<28){g.pus.splice(i,1);if(p.k===0)g.slowT=360;else if(p.k===1)g.dbl=480;else if(p.k===2)g.shield=1;else if(p.k===3){clr(9999);g.shake=10}else g.magT=480;beep(660,.12)}else if(p.y>H+20)g.pus.splice(i,1)}
@@ -1501,7 +1501,7 @@ $("hB").textContent=g.boss?g.B.goal:Math.max(me.best,Math.floor(g.score));$("hL"
 $("hBo").textContent=Math.floor(g.boost);$("hSh").textContent=(g.shield?"🛡️":"")+(g.slowT>0?"⏳":"")+(g.dbl>0?"✨":"")+(g.magT>0?"🧲":"");{const a=AB[me.skin]||AB.NOVA;$("hAb").textContent="⚡ "+a[0]+(g.abcd>0?" "+Math.ceil(g.abcd/60)+"s":" ready")+(g.mode==="attack"?" · "+Math.max(0,60-Math.floor(g.t/60))+"s left":"")}}
 
 async function over(){
-playing=false;if(g.boss)return bossEnd(false);if(g.daily)return dailyEnd();const s=Math.floor(g.score),rec=!g.mode&&s>me.best;
+playing=false;audioSfx.lose();if(g.boss)return bossEnd(false);if(g.daily)return dailyEnd();const s=Math.floor(g.score),rec=!g.mode&&s>me.best;
 let rankedMessage="";
 if(cloudUserId&&!g.mode&&g.scoreSessionPromise){
   try{
