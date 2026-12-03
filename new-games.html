@@ -165,8 +165,8 @@ function update(dt){
  switch(game){
  case 0: // Cyber City Driver
   if(edge("ArrowLeft")||edge("a"))s.lane=Math.max(0,s.lane-1);if(edge("ArrowRight")||edge("d"))s.lane=Math.min(2,s.lane+1);s.x=150+s.lane*300;
-  if(keys[" "]&&s.boost>0)s.boost=Math.max(0,s.boost-1.25*dt);else s.boost=Math.min(100,s.boost+.28*dt);
-  s.dist+=dt*(keys[" "]&&s.boost>0?8:5);
+  if((keys[" "]||gamepadKeys[" "])&&s.boost>0)s.boost=Math.max(0,s.boost-1.25*dt);else s.boost=Math.min(100,s.boost+.28*dt);
+  s.dist+=dt*((keys[" "]||gamepadKeys[" "])&&s.boost>0?8:5);
   s.spawn-=dt;if(s.spawn<=0){s.traffic.push({lane:Math.floor(rand(0,3)),y:-70,type:Math.random()<.5?"car":"truck",v:rand(2,3.8)});s.spawn=Math.max(12,38-level*1.4)}
   for(const o of s.traffic){o.y+=(o.v+level*.12)*dt;if(o.y>570){o.y=-80;o.lane=Math.floor(rand(0,3));add(12)}if(o.lane===s.lane&&Math.abs(o.y-425)<48)hit()}
   for(const p of s.pickups)p.y+=5*dt;
@@ -259,9 +259,9 @@ function update(dt){
   break;
  case 9: // City Patrol
   if(edge("ArrowLeft")||edge("a"))s.lane=Math.max(0,s.lane-1);if(edge("ArrowRight")||edge("d"))s.lane=Math.min(2,s.lane+1);s.x=150+s.lane*300;
-  if(keys[" "]&&s.boost>0)s.boost-=dt;else s.boost=Math.min(100,s.boost+.22*dt);
+  if((keys[" "]||gamepadKeys[" "])&&s.boost>0)s.boost-=dt;else s.boost=Math.min(100,s.boost+.22*dt);
   s.spawn-=dt;if(s.spawn<=0){s.traffic.push({lane:Math.floor(rand(0,3)),y:-50,type:Math.random()<.5?"cone":"car"});s.spawn=Math.max(13,35-level)}
-  for(const o of s.traffic){o.y+=(keys[" "]&&s.boost>0?4.2:3.1)*dt;if(o.y>560){o.y=-60;o.lane=Math.floor(rand(0,3));add(8)}if(o.lane===s.lane&&Math.abs(o.y-425)<42)hit()}
+  for(const o of s.traffic){o.y+=((keys[" "]||gamepadKeys[" "])&&s.boost>0?4.2:3.1)*dt;if(o.y>560){o.y=-60;o.lane=Math.floor(rand(0,3));add(8)}if(o.lane===s.lane&&Math.abs(o.y-425)<42)hit()}
   if(Math.random()<.01*dt)s.tokens.push({lane:Math.floor(rand(0,3)),y:-15});
   for(const p of s.tokens){p.y+=3.7*dt;if(p.lane===s.lane&&Math.abs(p.y-425)<30){p.y=600;add(30);s.calls++}}
   s.tokens=s.tokens.filter(p=>p.y<560);s.traffic=s.traffic.filter(p=>p.y<580);
@@ -278,7 +278,7 @@ function update(dt){
  case 11: // Supermarket Tycoon
   s.x=clamp(s.x+m.x*spd*dt,50,850);s.y=clamp(s.y+m.y*spd*dt,70,460);
   if(edge(" ")&&!s.pick){s.pick=true;const p=s.goods.find(o=>!o.got&&Math.hypot(o.x-s.x,o.y-s.y)<48);if(p){if(p.kind===s.order){p.got=true;s.order++;add(32);burst(p.x,p.y,8,"#9dffb7")}else{hit();}}}
-  if(!keys[" "])s.pick=false;
+  if(!(keys[" "]||gamepadKeys[" "]))s.pick=false;
   if(s.order>=s.orderList.length){if(s.x>790){s.delivered++;add(80);finish("ORDER DELIVERED")}else $("hint").textContent="Order complete! Drive the cart to CHECKOUT →"}
   if(Math.random()<.003*dt)s.spills.push({x:rand(100,800),y:rand(80,450),life:220});
   for(const p of s.spills){p.life-=dt;if(Math.hypot(p.x-s.x,p.y-s.y)<25)hit()}
