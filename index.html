@@ -789,7 +789,8 @@ function persist(){
   },1200);
 }
 
-window.addEventListener("message",e=>{if(e.origin!==location.origin||e.data?.type!=="blitzed-meteor-back")return;show("mini")});\n/* ---------- navigation & UI ---------- */
+window.addEventListener("message",e=>{if(e.origin!==location.origin||e.data?.type!=="blitzed-meteor-back")return;show("mini")});
+/* ---------- navigation & UI ---------- */
 function show(id){
 const rewardSources={menu:"arcade",game:"space",bgame:"block",tgame:"tsunami",ngame:"nitro",vrgame:"voidrunner",dig:"dig",tsu:"tsunami",farm:"farm",fish:"fish",pen:"pen",mini:"mini",boss:"boss",srace:"race",miss:"missions"};
 if(rewardSources[id])activeRewardSource=rewardSources[id];
