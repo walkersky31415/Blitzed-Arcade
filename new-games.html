@@ -31,7 +31,7 @@ body{background:radial-gradient(ellipse at 12% 0%,#173d69 0,transparent 38%),rad
 .pad button{min-width:64px;min-height:52px;background:linear-gradient(145deg,#1b4772,#30215e);touch-action:none;user-select:none}
 .hint{letter-spacing:.2px}
 @media(max-width:600px){.art{height:100px}.tile p{min-height:72px}.gamebar{align-items:flex-start}.stats{width:100%}.stat{font-size:12px;padding:7px 9px}}
-</style></head><body><main class="wrap"><div class="top"><div class="brand">⚡ BLITZED ARCADE · NEW WORLDS</div><button onclick="exitHub()">← ARCADE HOME</button></div>
+</style></head><body><main class="wrap"><div class="top"><div class="brand">⚡ BLITZED ARCADE · NEW WORLDS</div><div style="display:flex;gap:8px;flex-wrap:wrap"><button id="musicToggle" onclick="toggleMusic()">♫ MUSIC: ON</button><button onclick="exitHub()">← ARCADE HOME</button></div></div>
 <section id="lobby"><div class="hero"><div style="font-size:12px;font-weight:900;letter-spacing:3px;color:#75eaff;margin-bottom:12px">THE NEXT LEVEL STARTS HERE</div><h1>12 WORLDS.<br>12 WAYS TO PLAY.</h1><p>Race, survive, build, defend and explore. Every world has its own challenge, progression and high-score chase. Pick your next obsession.</p><div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:18px"><span class="stat">⚡ 12 UNIQUE MODES</span><span class="stat">🎮 KEYBOARD + TOUCH</span><span class="stat">🏆 PERSONAL BESTS</span></div></div><div class="grid" id="tiles"></div></section>
 <section id="play" class="game"><div class="gamebar"><button onclick="backLobby()">← ALL NEW GAMES</button><div class="stats"><div class="stat">SCORE <b id="score">0</b></div><div class="stat">BEST <b id="best">0</b></div><div class="stat">LEVEL <b id="level">1</b></div><div class="stat">ARCADE WALLET <b id="wallet">Loading…</b></div><div class="stat">TIME <b id="clock">60</b></div></div><button id="pause" onclick="togglePause()" style="background:linear-gradient(120deg,#33445f,#202b48)">Ⅱ PAUSE</button></div><div class="stage"><canvas id="cv" width="900" height="520"></canvas><div id="overlay" class="overlay"><div><h2 id="ovTitle">READY?</h2><p id="ovText"></p><button id="start">START GAME</button></div></div></div><div class="pad"><button data-key="ArrowLeft">◀</button><button data-key="ArrowUp">▲</button><button data-key="ArrowDown">▼</button><button data-key="ArrowRight">▶</button><button data-key=" ">ACTION</button></div><p class="hint" id="hint">Use arrow keys or WASD. On mobile, use the buttons.</p></section></main>
 <script>
@@ -56,7 +56,7 @@ let game=-1,running=false,paused=false,score=0,best=0,level=1,frame=0,raf=0,last
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 const rand=(a,b)=>a+Math.random()*(b-a);
 const pick=a=>a[Math.floor(Math.random()*a.length)];
-function exitHub(){parent.postMessage({newGamesExit:true},location.origin)}
+function exitHub(){musicLoop(false);parent.postMessage({newGamesExit:true},location.origin)}
 function controls(){return [
  "← → steer · hold SPACE for nitro · avoid traffic",
  "SPACE / ↑ jump · ↓ slide · collect supplies",
@@ -117,16 +117,32 @@ function fx(freq,duration,wave){
  if(!soundOn)return;
  try{audioCtx=audioCtx||new(window.AudioContext||window.webkitAudioContext)();const o=audioCtx.createOscillator(),g=audioCtx.createGain();o.type=wave||"sine";o.frequency.value=freq;g.gain.setValueAtTime(.035,audioCtx.currentTime);g.gain.exponentialRampToValueAtTime(.001,audioCtx.currentTime+duration);o.connect(g);g.connect(audioCtx.destination);o.start();o.stop(audioCtx.currentTime+duration)}catch(e){}
 }
+
+let musicOn=true,musicTimer=0,musicStep=0;
+function musicLoop(on){
+ clearInterval(musicTimer);musicTimer=0;
+ if(!on||!musicOn||!running||paused)return;
+ try{audioCtx=audioCtx||new(window.AudioContext||window.webkitAudioContext)();if(audioCtx.state==="suspended")audioCtx.resume()}catch(e){return}
+ const melody=[0,3,7,10,12,10,7,3,5,8,12,15,14,10,7,5],bass=[0,0,5,0,3,0,7,0,0,0,5,0,2,0,7,0];
+ musicTimer=setInterval(()=>{
+  if(!running||paused||!musicOn||!audioCtx)return;
+  const n=musicStep++%16,t=audioCtx.currentTime;
+  const play=(freq,dur,type,gain)=>{const o=audioCtx.createOscillator(),g=audioCtx.createGain();o.type=type;o.frequency.setValueAtTime(freq,t);g.gain.setValueAtTime(gain,t);g.gain.exponentialRampToValueAtTime(.001,t+dur);o.connect(g);g.connect(audioCtx.destination);o.start(t);o.stop(t+dur)};
+  play(196*Math.pow(2,melody[n]/12),.28,"triangle",.018);
+  if(n%2===0)play(98*Math.pow(2,bass[n]/12),.4,"sine",.025);
+ },260);
+}
+function toggleMusic(){musicOn=!musicOn;$("musicToggle").textContent="♫ MUSIC: "+(musicOn?"ON":"OFF");musicLoop(musicOn&&running&&!paused)}
 function hit(){
  if(S.inv>0)return;S.hp--;S.inv=75;fx(100,.12,"triangle");burst(S.x,S.y,14,"#ff718d");
  if(S.hp<=0)finish("RUN OVER");
 }
 function togglePause(){
  if(!running)return;paused=!paused;$("pause").textContent=paused?"▶ RESUME":"Ⅱ PAUSE";
- if(!paused)last=performance.now();draw();
+ musicLoop(!paused);if(!paused)last=performance.now();draw();
 }
 function begin(){
- score=0;level=1;frame=0;paused=false;running=true;initGame();
+ score=0;level=1;frame=0;paused=false;running=true;initGame();musicLoop(true);
  $("overlay").classList.add("hidden");$("pause").textContent="Ⅱ PAUSE";
  parent.postMessage({type:"newWorldStarted",index:game},location.origin);
  last=performance.now();raf=requestAnimationFrame(loop);
@@ -135,7 +151,7 @@ function finish(reason){
  if(!running)return;if(frame<600){S.pendingFinish=reason;return}finalizeFinish(reason);
 }
 function finalizeFinish(reason){
- if(!running)return;running=false;cancelAnimationFrame(raf);
+ if(!running)return;running=false;musicLoop(false);cancelAnimationFrame(raf);
  const k="blitzed_newgame_best_"+game;if(score>best){best=score;localStorage.setItem(k,best)}
  $("best").textContent=best;$("ovTitle").textContent=reason||"WORLD COMPLETE";
  $("ovText").textContent="Score "+score+" · Best "+best+". Checking your arcade wallet reward…";
