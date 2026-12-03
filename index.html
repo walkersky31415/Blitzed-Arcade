@@ -945,7 +945,7 @@ ui()}
 window.arcadeServer=arcadeServer;
 window.__blitzedRefreshUi=()=>{if(me){window.__blitzedMe=me;ui()}};
 function ui(){if($("s_menu").classList.contains("on"))hub();
-$("acct").innerHTML=me?`<span>${me.admin?"🛡️ ":""}${me.stars?"⭐"+me.stars+" ":""}${esc(me.name)} <small class="mu">${esc(me.title||"Rookie")}</small>${me.guest?" (guest, not saved)":me.admin?" (not saved)":""}</span><button type="button" class="wallet-pill" onclick="show(\u0022wallet\u0022)" title="Open shared arcade wallet">🪙 ${me.coins>=1e9?fmt(me.coins):me.coins}</button>`:`<span class="mu">Not logged in</span>`;
+$("acct").innerHTML=me?`<span>${me.admin?"🛡️ OWNER ":me.adminTier?"🛡️ "+esc(me.adminTier.toUpperCase())+" ":""}${me.stars?"⭐"+me.stars+" ":""}${esc(me.name)} <small class="mu">${esc(me.title||"Rookie")}</small>${me.guest?" (guest, not saved)":me.admin?" (not saved)":""}</span><button type="button" class="wallet-pill" onclick="show(\u0022wallet\u0022)" title="Open shared arcade wallet">🪙 ${me.coins>=1e9?fmt(me.coins):me.coins}</button>`:`<span class="mu">Not logged in</span>`;
 const m=me||{coins:0,level:1,best:0,total:0};
 $("sc").textContent=m.coins>=1e9?fmt(m.coins):m.coins;$("sl").textContent=m.level;$("sb").textContent=m.best;$("st").textContent=m.total;$("sd").textContent=fmt((m.dig&&m.dig.max)||0)+" m";
 $("bIn").hidden=!!(me&&!me.guest);$("bOut").hidden=!(me&&!me.guest);$("bAdm").hidden=!(me&&me.admin)}
