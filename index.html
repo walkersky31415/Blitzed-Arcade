@@ -513,14 +513,14 @@ input::placeholder,textarea::placeholder{color:#91a7c9}
 <div class="grid" id="achGrid"></div><br><button class="sec" onclick="show('menu')">← Back</button></section>
 
 <section id="s_admin" class="scr page"><div class="hero"><h1 style="font-size:44px">🛡️ SERVER ADMIN</h1><p id="admIntro">Owner-only coin management and tier-based player moderation.</p></div>
-<div class="card col" id="admOwnerTools"><p class="mu">Owner-only coin changes are recorded in the private server audit log. Each adjustment is limited to 1,000,000 coins. Removals cannot make a balance negative.</p><input id="admSearch" type="search" placeholder="Search player names…" aria-label="Search player names" oninput="filterAdminPlayers()"><p id="admStatus" class="mu">Loading server player list…</p><div id="admList" class="col"></div></div><br><button class="sec" onclick="show('menu')">← Back</button></section>
-
-<div id="admPaidPanel" class="card col" hidden>
+<div class="card col" id="admOwnerTools"><p class="mu">Owner-only coin changes are recorded in the private server audit log. Each adjustment is limited to 1,000,000 coins. Removals cannot make a balance negative.</p><input id="admSearch" type="search" placeholder="Search player names…" aria-label="Search player names" oninput="filterAdminPlayers()"><p id="admStatus" class="mu">Loading server player list…</p><div id="admList" class="col"></div></div><br><button class="sec" onclick="show('menu')">← Back</button><div id="admPaidPanel" class="card col" hidden>
 <h2>🛡️ Player Moderation</h2><p id="admPaidStatus" class="mu">Loading player accounts…</p>
 <input id="admPaidSearch" type="search" placeholder="Search players…" aria-label="Search players" oninput="filterPaidModeration()">
 <div id="admPaidPlayers" class="col"></div><hr><h2>📨 Player Reports</h2>
 <p class="mu">Reports are visible to all paid tiers. Pro and Ultimate can update report status.</p>
 <div id="admPaidReports" class="col"></div><div id="admUltimateStats" class="col"></div></div>
+</section>
+
 <section id="s_mini" class="scr page"><div class="hero"><h1 style="font-size:44px">🧠 MINIGAMES</h1><p>One round at a time for quick coins. 5 rounds of each game per day.</p></div>
 <h2 style="margin:18px 0 10px;color:#ffcf70">⚡ QUICK SKILL CHALLENGES</h2><div class="grid"><div class="card item"><b>🔢 Maths</b><span id="qmL" class="mu"></span><button id="qmB" onclick="quiz('m')">Play</button></div>
 <div class="card item"><b>✏️ Spelling</b><span id="qsL" class="mu"></span><button id="qsB" onclick="quiz('s')">Play</button></div>
