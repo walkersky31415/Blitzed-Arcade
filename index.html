@@ -997,12 +997,12 @@ async function arcadeServer(action, payload={}){
 }
 
 function spendCoins(amount,itemId,reason,apply){
- const cost=Math.floor(Number(amount));
+ const cost=Math.floor(Number(amount)),safeItemId=String(itemId||"purchase").toLowerCase().replace(/[^a-z0-9_]+/g,"_").slice(0,64);
  if(!me||!Number.isSafeInteger(cost)||cost<1||cost>1000000000000||me.coins<cost)return false;
  if(cloudUserId){
   if(walletSpendBusy){hint("Another wallet purchase is still processing. Please wait.");return false}
   walletSpendBusy=true;
-  (()=>{const request={amount:cost,item_id:itemId,reason,request_id:crypto.randomUUID()};return arcadeServer("wallet_spend",request).catch(()=>arcadeServer("wallet_spend",request))})()
+  (()=>{const request={amount:cost,item_id:safeItemId,reason,request_id:crypto.randomUUID()};return arcadeServer("wallet_spend",request).catch(()=>arcadeServer("wallet_spend",request))})()
    .then(result=>{
     if(!cloudUserId||!me)return;
     serverWalletBalance=Number(result.balance||0);me.coins=serverWalletBalance;
