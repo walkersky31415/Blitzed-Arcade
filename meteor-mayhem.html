@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Meteor Mayhem — Blitzed Arcade</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#080d20;color:#fff;font-family:Arial,sans-serif;text-align:center}header{padding:16px;background:linear-gradient(90deg,#151c45,#35205c)}h1{margin:0;color:#83eaff;font-size:clamp(22px,5vw,28px);letter-spacing:2px}header p{color:#b9c6ee;font-size:12px;margin:7px 0 0}main{max-width:650px;margin:14px auto;padding:10px}.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:9px;margin-bottom:12px}.stat{background:#182442;border:1px solid #40527d;border-radius:12px;padding:10px}.stat small{color:#a9b9df}.stat strong{display:block;font-size:22px;margin-top:5px}canvas{width:100%;height:auto;background:#080d20;border:2px solid #5269a0;border-radius:14px;display:block;touch-action:none}button{border:0;border-radius:10px;padding:12px 18px;background:linear-gradient(100deg,#665bff,#a34df0);color:white;font-weight:bold;cursor:pointer;margin:5px}.controls{display:flex;justify-content:center;gap:10px;margin-top:10px}.controls button{flex:1;max-width:130px;font-size:20px;background:#202e52;border:1px solid #52658e;touch-action:none}#message{color:#c5d2f5;line-height:1.5;min-height:42px;margin:10px 0}.help{font-size:12px;color:#9bafd8;line-height:1.6}
+</style></head><body>
+<header><h1>🚀 METEOR MAYHEM</h1><p>ULTIMATE GALACTIC ARCADE EDITION</p></header><main>
+<div class="stats"><div class="stat"><small>SCORE</small><strong id="score">0</strong></div><div class="stat"><small>BEST</small><strong id="best">0</strong></div><div class="stat"><small>LIVES</small><strong id="lives">❤️❤️❤️</strong></div></div>
+<canvas id="game" width="600" height="460" aria-label="Meteor Mayhem game area"></canvas>
+<div id="message">Dodge meteors. Collect crystals. Save the galaxy!</div><button id="start">▶ START GAME</button><button id="pause">Ⅱ PAUSE</button>
+<div class="controls"><button id="left" aria-label="Move left">◀</button><button id="right" aria-label="Move right">▶</button></div><p class="help">Keyboard: ← → or A / D<br>Mobile: drag your spaceship or use the buttons</p>
+</main><script>
+(()=>{
+"use strict";
+const canvas=document.getElementById("game"),ctx=canvas.getContext("2d"),W=600,H=460,$=id=>document.getElementById(id),rand=(a,b)=>Math.random()*(b-a)+a;
+let ship={x:300,y:395},rocks=[],gems=[],particles=[],stars=[],score=0,lives=3,best=0,frame=0,combo=1,running=false,paused=false,shield=0,invul=0,keys={},raf=0,last=0,audio=null,drag=false;
+try{best=Number(localStorage.getItem("meteorBest"))||0}catch(e){}$("best").textContent=best;
+for(let i=0;i<100;i++)stars.push({x:rand(0,W),y:rand(0,H),s:rand(.5,2)});
+function sound(freq=500){try{audio??=new(window.AudioContext||window.webkitAudioContext)();if(audio.state==="suspended")audio.resume();const o=audio.createOscillator(),v=audio.createGain();o.frequency.value=freq;v.gain.value=.035;v.gain.exponentialRampToValueAtTime(.001,audio.currentTime+.15);o.connect(v);v.connect(audio.destination);o.start();o.stop(audio.currentTime+.15)}catch(e){}}
+function hud(){$("score").textContent=score;$("best").textContent=best;$("lives").textContent="❤️".repeat(lives)+"🖤".repeat(3-lives)}
+function burst(x,y,color){for(let i=0;i<20;i++){const a=rand(0,Math.PI*2),v=rand(1,5);particles.push({x,y,vx:Math.cos(a)*v,vy:Math.sin(a)*v,life:35,color})}}
+function background(){ctx.fillStyle="#080d20";ctx.fillRect(0,0,W,H);stars.forEach(s=>{s.y+=s.s;if(s.y>H){s.y=0;s.x=rand(0,W)}ctx.fillStyle="#b7d6ff";ctx.globalAlpha=.3+s.s*.2;ctx.fillRect(s.x,s.y,s.s,s.s)});ctx.globalAlpha=1}
+function drawShip(){ctx.save();ctx.translate(ship.x,ship.y);ctx.shadowColor="#40dcff";ctx.shadowBlur=22;ctx.fillStyle="#35dfff";ctx.beginPath();ctx.moveTo(0,-27);ctx.lineTo(19,20);ctx.lineTo(0,11);ctx.lineTo(-19,20);ctx.closePath();ctx.fill();ctx.fillStyle="white";ctx.beginPath();ctx.arc(0,-5,5,0,Math.PI*2);ctx.fill();ctx.fillStyle="#ff9d42";ctx.beginPath();ctx.moveTo(-6,17);ctx.lineTo(0,rand(25,37));ctx.lineTo(6,17);ctx.fill();if(shield>0){ctx.strokeStyle="#42eaff";ctx.lineWidth=3;ctx.beginPath();ctx.arc(0,0,37,0,Math.PI*2);ctx.stroke()}ctx.restore()}
+function drawRock(r){ctx.save();ctx.translate(r.x,r.y);ctx.rotate(r.rot);ctx.shadowColor="#dc89bd";ctx.shadowBlur=10;ctx.fillStyle="#77728e";ctx.strokeStyle="#d0a5bf";ctx.lineWidth=2;ctx.beginPath();for(let i=0;i<9;i++){const a=i*Math.PI*2/9,rr=r.r*(.8+Math.sin(i*7.2)*.15);if(i===0)ctx.moveTo(Math.cos(a)*rr,Math.sin(a)*rr);else ctx.lineTo(Math.cos(a)*rr,Math.sin(a)*rr)}ctx.closePath();ctx.fill();ctx.stroke();ctx.restore()}
+function drawGem(g){ctx.save();ctx.translate(g.x,g.y);ctx.rotate(frame*.04);ctx.shadowColor="#ffdf57";ctx.shadowBlur=20;ctx.fillStyle="#ffce49";ctx.beginPath();ctx.moveTo(0,-14);ctx.lineTo(12,-3);ctx.lineTo(7,12);ctx.lineTo(-7,12);ctx.lineTo(-12,-3);ctx.closePath();ctx.fill();ctx.restore()}
+function render(){background();gems.forEach(drawGem);rocks.forEach(drawRock);particles.forEach(p=>{ctx.globalAlpha=Math.max(0,p.life/35);ctx.fillStyle=p.color;ctx.fillRect(p.x,p.y,4,4)});ctx.globalAlpha=1;if(invul<=0||Math.floor(frame/5)%2===0)drawShip()}
+function spawnRock(){rocks.push({x:rand(20,580),y:-25,r:rand(14,26),v:rand(2,3.5)+score/300,rot:0,spin:rand(-.04,.04)})}
+function spawnGem(){gems.push({x:rand(25,575),y:-20,v:2.5})}
+function reset(){score=0;lives=3;frame=0;rocks=[];gems=[];particles=[];ship.x=300;shield=0;invul=0;combo=1;hud()}
+function endGame(){running=false;paused=false;if(score>best){best=score;try{localStorage.setItem("meteorBest",String(best))}catch(e){}}hud();$("message").innerHTML="<b>💥 GAME OVER!</b><br>Your score: "+score+" · Best: "+best+"<br>Press START GAME to retry.";$("start").textContent="↻ PLAY AGAIN"}
+function update(dt){frame+=dt;if(keys.ArrowLeft||keys.a||keys.A)ship.x-=6*dt;if(keys.ArrowRight||keys.d||keys.D)ship.x+=6*dt;ship.x=Math.max(20,Math.min(580,ship.x));if(frame%Math.max(15,45-Math.floor(score/80))<dt)spawnRock();if(frame%110<dt)spawnGem();rocks.forEach(r=>{r.y+=r.v*dt;r.rot+=r.spin*dt});gems.forEach(g=>g.y+=g.v*dt);
+for(let i=rocks.length-1;i>=0;i--){const r=rocks[i];if(Math.hypot(ship.x-r.x,ship.y-r.y)<r.r+15){if(shield>0){burst(r.x,r.y,"#48eaff");rocks.splice(i,1);score+=5}else if(invul<=0){burst(r.x,r.y,"#ff7c9d");rocks.splice(i,1);lives--;invul=90;sound(110);if(lives<=0){endGame();return}}}else if(r.y>H+30)rocks.splice(i,1)}
+for(let i=gems.length-1;i>=0;i--){const g=gems[i];if(Math.hypot(ship.x-g.x,ship.y-g.y)<27){score+=25*combo;combo=Math.min(5,combo+1);burst(g.x,g.y,"#ffdf57");gems.splice(i,1);sound(750)}else if(g.y>H+20)gems.splice(i,1)}
+particles.forEach(p=>{p.x+=p.vx*dt;p.y+=p.vy*dt;p.life-=dt});particles=particles.filter(p=>p.life>0);if(invul>0)invul-=dt;if(shield>0)shield-=dt;score+=Math.floor(dt*.08);hud()}
+function loop(t){if(!running||paused)return;const dt=Math.min((t-last)/16.67||1,2);last=t;update(dt);render();if(running)raf=requestAnimationFrame(loop)}
+function start(){cancelAnimationFrame(raf);reset();running=true;paused=false;$("message").textContent="🚀 MISSION ACTIVE — GOOD LUCK!";$("start").textContent="▶ RESTART";$("pause").textContent="Ⅱ PAUSE";sound(600);render();last=0;raf=requestAnimationFrame(loop)}
+$("start").addEventListener("click",start);
+$("pause").addEventListener("click",()=>{if(!running)return;paused=!paused;if(paused){cancelAnimationFrame(raf);$("message").textContent="⏸ GAME PAUSED";$("pause").textContent="▶ RESUME"}else{$("message").textContent="🚀 MISSION ACTIVE";$("pause").textContent="Ⅱ PAUSE";last=0;raf=requestAnimationFrame(loop)}});
+document.addEventListener("keydown",e=>{if(["ArrowLeft","ArrowRight"].includes(e.key))e.preventDefault();keys[e.key]=true});document.addEventListener("keyup",e=>{keys[e.key]=false});
+function hold(id,key){const b=$(id);b.addEventListener("pointerdown",e=>{e.preventDefault();keys[key]=true;b.setPointerCapture(e.pointerId)});["pointerup","pointerleave","pointercancel","lostpointercapture"].forEach(ev=>b.addEventListener(ev,()=>keys[key]=false))}
+hold("left","ArrowLeft");hold("right","ArrowRight");
+canvas.addEventListener("pointerdown",e=>{drag=true;canvas.setPointerCapture(e.pointerId);move(e)});canvas.addEventListener("pointermove",e=>{if(drag)move(e)});["pointerup","pointercancel","lostpointercapture"].forEach(ev=>canvas.addEventListener(ev,()=>drag=false));
+function move(e){const r=canvas.getBoundingClientRect();ship.x=Math.max(20,Math.min(580,(e.clientX-r.left)/r.width*W))}
+render();
+})();
+</script></body></html>
