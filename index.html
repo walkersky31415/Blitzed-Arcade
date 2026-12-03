@@ -2199,7 +2199,7 @@ if(!db.set.seen){db.set.seen=1;save()}
       info.textContent=owner?"Owner account — full admin access":owned?(billing==="one_time"?"Permanent purchase · no renewal":(current===t?"Monthly · renews "+when:"Included in your "+labels[current]+" subscription")):window.__blitzedMe?.adminTierStatus==="expired"?"Previous subscription expired":"";
       const once=shop.querySelector('[data-ba-buy-once="'+t+'"]');
       const monthly=shop.querySelector('[data-ba-buy="'+t+'"]');
-      once.disabled=busy||!signedIn||owner||owned;
+      once.disabled=busy||!signedIn||owner||(billing==="one_time"&&owned)||rank[current]>rank[t];
       monthly.disabled=busy||!signedIn||owner||owned||billing==="one_time"&&!!current;
       once.textContent=owner?"Owner — free full access":owned?"Already owned":"Buy "+labels[t]+" once";
       monthly.textContent=owner?"Owner — free full access":owned?"Active":billing==="one_time"&&current?"Permanent tier already active":"Subscribe monthly";
