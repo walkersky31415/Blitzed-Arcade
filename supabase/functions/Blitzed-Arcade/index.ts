@@ -73,7 +73,7 @@ Deno.serve(async (req: Request) => {
     const active = row?.status === "active" &&
       (row?.billing_type === "one_time" || (!!row?.next_billing_at && Date.parse(row.next_billing_at) > Date.now()));
     const ranks: Record<string, number> = { lite: 1, pro: 2, ultimate: 3 };
-    return { owner: false, rank: active ? (ranks[row?.tier || ""] || 0) : 0, tier: active ? row?.tier : null };
+    return { owner: false, rank: active ? 1 : 0, tier: active ? row?.tier : null };
   };
 
   const allowedWhileBanned = ["profile", "wallet", "inventory", "admin_status", "admin_tier_status", "moderation_status", "report_player"];
@@ -144,7 +144,7 @@ Deno.serve(async (req: Request) => {
       if (error) throw new Error("Could not verify target tier");
       const active = row?.status === "active" &&
         (row?.billing_type === "one_time" || (!!row?.next_billing_at && Date.parse(row.next_billing_at) > Date.now()));
-      return active ? ({ lite: 1, pro: 2, ultimate: 3 } as Record<string, number>)[row?.tier || ""] || 0 : 0;
+      return active ? 1 : 0;
     };
 
     if (action === "admin_moderation_players") {
@@ -185,7 +185,7 @@ Deno.serve(async (req: Request) => {
     }
 
     if (action === "admin_report_update") {
-      if (moderator.rank < 2) return json({ error: "Admin Pro or Ultimate is required to handle reports" }, 403);
+      if (moderator.rank < 1) return json({ error: "An active Admin tier is required to handle reports" }, 403);
       const reportId = typeof payload.report_id === "string" ? payload.report_id : "";
       const status = typeof payload.status === "string" ? payload.status : "";
       if (!UUID_RE.test(reportId) || !["reviewing", "resolved", "dismissed"].includes(status)) return json({ error: "Invalid report update" }, 400);
@@ -200,7 +200,7 @@ Deno.serve(async (req: Request) => {
     }
 
     if (action === "admin_moderation_stats") {
-      if (moderator.rank < 3) return json({ error: "Admin Ultimate is required for server-wide statistics" }, 403);
+      if (moderator.rank < 1) return json({ error: "An active Admin tier is required for server statistics" }, 403);
       const [{ count: players }, { count: online }, { count: openReports }, { data: banRows }] = await Promise.all([
         admin.from("profiles").select("id", { count: "exact", head: true }),
         admin.from("profiles").select("id", { count: "exact", head: true }).gte("last_seen_at", new Date(Date.now()-180000).toISOString()),
@@ -212,7 +212,7 @@ Deno.serve(async (req: Request) => {
     }
 
     if (action === "admin_moderation_transactions") {
-      if (moderator.rank < 3) return json({ error: "Admin Ultimate is required to view coin transactions" }, 403);
+      if (moderator.rank < 1) return json({ error: "An active Admin tier is required to view coin transactions" }, 403);
       const targetId = typeof payload.target_user_id === "string" ? payload.target_user_id : "";
       if (!UUID_RE.test(targetId)) return json({ error: "Choose a valid player" }, 400);
       const { data, error } = await admin.from("arcade_wallet_transactions")
@@ -242,7 +242,7 @@ Deno.serve(async (req: Request) => {
         return json({ error: "Choose another player and enter a 3–500 character reason" }, 400);
       }
       const minimumRank: Record<string, number> = {
-        warn: 1, mute: 2, unmute: 2, temp_ban: 2, long_ban: 3, unban: 3, delete_message: 2
+        warn: 1, mute: 1, unmute: 1, temp_ban: 1, long_ban: 1, unban: 1, delete_message: 1
       };
       if (!minimumRank[kind] || moderator.rank < minimumRank[kind]) return json({ error: "Your Admin tier does not include this action" }, 403);
       let rankOfTarget = 0;
