@@ -539,7 +539,7 @@ input::placeholder,textarea::placeholder{color:#91a7c9}
 <section id="s_dig" class="scr page"><div class="hero"><h1 style="font-size:44px">⛏️ DIG TO THE CORE</h1><p id="dL"></p></div>
 <div class="card col"><div class="dbar" id="dBar"><i id="dFill"></i></div><p id="dSt" class="mu"></p><p id="dBo" class="mu"></p><p id="dCol" class="mu"></p><p id="dMsg" class="gold" style="min-height:22px"></p>
 <button id="dBtn" class="dzone">⛏️ DIG<br><small>tap, hold, or press Space</small></button>
-<div class="row"><button class="grn" onclick="sellOre();digUI()">💰 Sell ore</button><button class="red" onclick="dynamite()">🧨 Dynamite (50 coins)</button></div></div>
+<div class="row"><button class="grn" onclick="sellOre();digUI()">💰 Sell ore</button><button class="red" onclick="powerDrillBurst()">🧨 Turbo Drill (50 coins)</button></div></div>
 <br><div class="grid" id="dUp"></div><br><button class="sec" onclick="show('menu')">← Back</button></section>
 
 <section id="s_tsu" class="scr page"><div class="hero"><h1 style="font-size:44px">🌊 ESCAPE THE TSUNAMI</h1><p>Run out, grab brainrots, hide in bunkers when the wave hits, and carry them home. Brainrots earn coins every second while you play. Jump over the roaming 👾 brainrots, or over any brainrot you don't want to grab. Bunkers keep you safe from the 👾 and from waves.</p></div>
@@ -870,7 +870,7 @@ function cat(o,key,sel,ic){const G=$("shopGrid"),f=Object.keys(o)[0],list=me[key
 for(const[n,p]of Object.entries(o)){const own=list.includes(n),on=(me[sel]||f)===n,d=document.createElement("div"),b=document.createElement("button");
 d.className="card item";d.innerHTML=`<b>${ic} ${n}</b><span class="gold">${own?(on?"Equipped":"Owned"):p===Infinity?"Earn it in the game":"🪙 "+p}</span>`;
 b.textContent=own?(on?"Selected":"Select"):"Buy";b.disabled=on||(!own&&me.coins<p);
-b.onclick=()=>{if(!own){if(p===Infinity||!spendCoins(p,"cosmetic_"+sel+"_"+n.toLowerCase(),"Cosmetic "+n,()=>{list.push(n);me[sel]=n;done()}))return;return}me[sel]=n;done()};d.appendChild(b);G.appendChild(d)}}
+b.onclick=()=>{if(!own){if(p===Infinity||!spendCoins(p,"cosmetic_"+sel+"_"+n.toLowerCase().replace(/[^a-z0-9]+/g,"_").slice(0,40),"Cosmetic "+n,()=>{list.push(n);me[sel]=n;done()}))return;return}me[sel]=n;done()};d.appendChild(b);G.appendChild(d)}}
 function prestigeCard(){const G=$("shopGrid"),d=document.createElement("div"),b=document.createElement("button"),ok=BASE.every(k=>me.skins.includes(k))&&Object.keys(UP).every(k=>lv(k)>=5);
 d.className="card item";d.innerHTML=`<b>⭐ Prestige (${me.stars||0})</b><span class="mu">Own all 6 starter skins and take every upgrade to level 5. Reset coins, starter skins and upgrades for a permanent star: +5% coins and +2% score each.</span>`;
 b.textContent=cloudUserId?"Prestige unavailable for shared accounts":ok?"Prestige now":"Requirements not met";b.disabled=!ok||!!me.admin||!!cloudUserId;
@@ -970,7 +970,7 @@ async function flushCloudRewards(){
       }
     }
   }
-  if(cloudUserId&&me){ui();persist()}
+  if(cloudUserId&&me){ui();persist();if($("s_wallet")?.classList.contains("on"))walletUI();if(typeof syncNewWorldWallet==="function")syncNewWorldWallet()}
   cloudRewardBusy=false;
   if(cloudRewardQueue.size&&!cloudRewardTimer)cloudRewardTimer=setTimeout(flushCloudRewards,350);
 }
@@ -996,7 +996,7 @@ function spendCoins(amount,itemId,reason,apply){
  if(cloudUserId){
   if(walletSpendBusy){hint("Another wallet purchase is still processing. Please wait.");return false}
   walletSpendBusy=true;
-  arcadeServer("wallet_spend",{amount:cost,item_id:itemId,reason,request_id:crypto.randomUUID()})
+  (()=>{const request={amount:cost,item_id:itemId,reason,request_id:crypto.randomUUID()};return arcadeServer("wallet_spend",request).catch(()=>arcadeServer("wallet_spend",request))})()
    .then(result=>{
     if(!cloudUserId||!me)return;
     serverWalletBalance=Number(result.balance||0);me.coins=serverWalletBalance;
@@ -1035,6 +1035,7 @@ async function walletUI(){
   if(!cloudUserId)return;
   serverWalletBalance=Number(data?.wallet?.balance||0);
   if(me)me.coins=serverWalletBalance;
+  ui();if(typeof syncNewWorldWallet==="function")syncNewWorldWallet();
   balance.textContent=fmt(serverWalletBalance);
   note.textContent="Shared server wallet · purchases and rewards are recorded here.";
   const rows=Array.isArray(data?.transactions)?data.transactions:[];
@@ -1163,6 +1164,7 @@ async function restoreCloudSession(){
 
 async function logout(){
   if(walletSpendBusy){hint("Please wait for the wallet purchase to finish before logging out.");return}
+  if(cloudRewardBusy||cloudRewardQueue.size){if(cloudRewardTimer){clearTimeout(cloudRewardTimer);cloudRewardTimer=null}if(!cloudRewardBusy)flushCloudRewards();hint("Your pending coin rewards are syncing. Log out after the wallet finishes updating.");return}
   try{await supabaseClient.auth.signOut()}catch(err){console.warn("Sign-out issue:",err)}
   if(cloudSaveTimer){clearTimeout(cloudSaveTimer);cloudSaveTimer=null}
   cloudUserId=null;serverOwnedItems=[];serverWalletBalance=null;me=null;db.cur=null;save();show("menu");
@@ -1967,7 +1969,7 @@ if(d.bag>=dcap()-1e-9){if(!d.auto)return dmsg("Bag full! Sell your ore.");sellOr
 const L=DL[dl(d.d)],add=Math.min(m*dheat(dl(d.d))/L[2],dcap()-d.bag);d.bag+=add;d.bv+=add*L[3];d.d+=add;d.max=Math.max(d.max,d.d);ms().st.dg+=add;if((d.ne-=add)<=0){d.ne=40+Math.random()*80;cave(d,dl(d.d),L)}
 for(let i=1;i<=dl(d.d);i++)if(!d.lr.includes(i)){d.lr.push(i);awardCoins(DL[i][5]);dmsg("New layer: "+DL[i][0]+"! +"+DL[i][5].toLocaleString()+" coins");ui()}
 if(d.d>=CORE){d.d=CORE;d.core=1;if(!d.coreDone){d.coreDone=1;awardCoins(100000);const t=me.tts=me.tts||["Rookie"];if(!t.includes("Core Digger"))t.push("Core Digger");dmsg("YOU REACHED THE CORE! +100,000 coins and the Core Digger title.")}checkAch();persist();ui()}}
-let dynT=0;function dynamite(){if(Date.now()<dynT)return dmsg("Dynamite is recharging…");if(me.coins<50)return dmsg("You need 50 coins.");spendCoins(50,"dig_power_burst","Dig power burst",()=>{dynT=Date.now()+8000;digBy(dpw()*20);beep(90,.3,"sawtooth");digUI();dmsg("💥 BOOM! 20 digs in one go.")})}
+let dynT=0;function powerDrillBurst(){if(Date.now()<dynT)return dmsg("Turbo Drill is recharging…");if(me.coins<50)return dmsg("You need 50 coins.");spendCoins(50,"dig_power_burst","Turbo Drill burst",()=>{dynT=Date.now()+8000;digBy(dpw()*20);beep(90,.3,"sawtooth");digUI();dmsg("⚡ Turbo Drill boost: 20 quick digs!")})}
 function digFx(){const B=$("dBtn"),col=DL[dl(dg().d)][4];for(let k=0;k<6;k++){const i=document.createElement("i");i.className="chip";i.style.cssText="--c:"+col+";--dx:"+((Math.random()-.5)*160|0)+"px;--dy:"+((Math.random()-.8)*120|0)+"px";B.appendChild(i);setTimeout(()=>i.remove(),650)}}
 function digClick(){digFx();digBy(dpw());if(++dN%3===0)beep(150+Math.random()*60,.05,"square")}
 function digBuild(){const G=$("dUp");if(G.children.length)return;
