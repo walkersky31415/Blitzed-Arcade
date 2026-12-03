@@ -214,7 +214,7 @@ Deno.serve(async (req: Request) => {
 
   if (action === "score_start") {
     const gameId = typeof payload.game_id === "string" ? payload.game_id : "";
-    if (gameId !== "space_dodger") return json({ error: "This game is not enabled for ranked scores yet" }, 400);
+    if (!["space_dodger", "meteor_mayhem"].includes(gameId)) return json({ error: "This game is not enabled for ranked scores yet" }, 400);
     const { data, error } = await admin.rpc("issue_arcade_score_session", { p_user_id: user.id, p_game_id: gameId });
     if (error) {
       console.error("Score session issue failed", error.message);
