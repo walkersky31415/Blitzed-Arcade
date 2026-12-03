@@ -461,7 +461,7 @@ input::placeholder,textarea::placeholder{color:#91a7c9}
 <div class="row">
 <button class="sec" onclick="show('shop')">🛒 Shop</button>
 <button class="sec" onclick="show('wallet')">🪙 Wallet</button><button class="sec" type="button" onclick="window.location.assign('friends.html')">👥 Friends</button>
-<button class="sec" onclick="document.getElementById('ba-shop').style.display='block'">⚡ Admin Shop</button>
+<button class="sec" onclick="openAdminShop()">⚡ Admin Shop</button>
 <button class="sec" onclick="show('board')">🏆 Leaderboard</button>
 <button class="sec" onclick="show('ach')">🏅 Achievements</button>
 <button class="sec" onclick="show('coll')">📚 Collection</button>
@@ -571,7 +571,7 @@ input::placeholder,textarea::placeholder{color:#91a7c9}
 <section id="s_prof" class="scr page"><div class="hero"><h1 style="font-size:44px">👤 PROFILE</h1></div>
 <div class="card col"><div id="pfTxt"></div><canvas id="pfC" width="600" height="160" style="width:100%;max-width:600px"></canvas>
 <small class="mu">Your last 20 runs (score)</small></div>
-<br><button class="sec" onclick="document.getElementById('ba-shop').style.display='block'">⚡ Admin Shop</button>
+<br><button class="sec" onclick="openAdminShop()">⚡ Admin Shop</button>
 <br><button class="sec" onclick="show('menu')">← Back</button></section>
 
 <section id="s_farm" class="scr page"><div class="hero"><h1 style="font-size:44px">🌾 SUNNY FARM</h1><p>Plant crops, wait, harvest. Crops keep growing while you're away from the game.</p></div>
@@ -942,6 +942,8 @@ if(id==="shop")shop();if(id==="wallet")walletUI();if(id==="board")board();if(id=
 if(id==="set"){$("sfx").value=db.set.sfx;$("mus").value=db.set.mus;$("audioMute").checked=!!db.set.muted;$("tilt").checked=!!db.set.tilt;$("rm").checked=!!db.set.rm;$("cb").checked=!!db.set.cb;$("gfx").value=db.set.gfx}
 if($("hc"))$("hc").checked=!!db.set.hc;if($("lt"))$("lt").checked=!!db.set.lt;applyAccessibility();
 ui()}
+window.arcadeServer=arcadeServer;
+window.__blitzedRefreshUi=()=>{if(me){window.__blitzedMe=me;ui()}};
 function ui(){if($("s_menu").classList.contains("on"))hub();
 $("acct").innerHTML=me?`<span>${me.admin?"🛡️ ":""}${me.stars?"⭐"+me.stars+" ":""}${esc(me.name)} <small class="mu">${esc(me.title||"Rookie")}</small>${me.guest?" (guest, not saved)":me.admin?" (not saved)":""}</span><button type="button" class="wallet-pill" onclick="show(\u0022wallet\u0022)" title="Open shared arcade wallet">🪙 ${me.coins>=1e9?fmt(me.coins):me.coins}</button>`:`<span class="mu">Not logged in</span>`;
 const m=me||{coins:0,level:1,best:0,total:0};
@@ -1116,9 +1118,9 @@ async function completeCloudSignIn(user){
     loadServerWallet(),
     loadServerInventory()
   ]);
-  // Admin checks are optional for normal sign-in while the matching server migration deploys.
-  let adminStatus={is_admin:false};
-  try{adminStatus=await arcadeServer("admin_status");}
+  // Both owner access and purchasable player-admin rank come from the server.
+  let adminStatus={is_admin:false},adminTierStatus={tier:null,is_owner:false};
+  try{[adminStatus,adminTierStatus]=await Promise.all([arcadeServer("admin_status"),arcadeServer("admin_tier_status")]);}
   catch(err){console.warn("Server admin status is not available yet:",err);}
   const stored=cloudSave&&cloudSave.player&&typeof cloudSave.player==="object"?cloudSave.player:null;
   const player=stored||def(profile?.username||user.user_metadata?.username||user.email?.split("@")[0]||"Pilot","");
@@ -1138,7 +1140,10 @@ async function completeCloudSignIn(user){
   player.level=Number(player.level??profile?.level??1);
   // Admin access comes only from the server-side allowlist; never trust saved browser data.
   player.admin=adminStatus?.is_admin===true;
+  player.adminTier=adminTierStatus?.tier||null;
   cloudUserId=user.id;
+  window.__blitzedCloudUserId=user.id;
+  window.__blitzedMe=player;
   me=player;
   db.cur=user.email||user.id;
   db.users[db.cur]=player;
@@ -1198,7 +1203,7 @@ async function logout(){
   if(cloudRewardBusy||cloudRewardQueue.size){if(cloudRewardTimer){clearTimeout(cloudRewardTimer);cloudRewardTimer=null}if(!cloudRewardBusy)flushCloudRewards();hint("Your pending coin rewards are syncing. Log out after the wallet finishes updating.");return}
   try{await supabaseClient.auth.signOut()}catch(err){console.warn("Sign-out issue:",err)}
   if(cloudSaveTimer){clearTimeout(cloudSaveTimer);cloudSaveTimer=null}
-  cloudUserId=null;serverOwnedItems=[];serverWalletBalance=null;me=null;db.cur=null;save();show("menu");
+  cloudUserId=null;window.__blitzedCloudUserId=null;window.__blitzedMe=null;serverOwnedItems=[];serverWalletBalance=null;me=null;db.cur=null;save();show("menu");
 }
 let adminPlayersCache = [];
 async function admin(){
@@ -2096,231 +2101,104 @@ setInterval(()=>{if(cloudUserId)arcadeServer("presence_ping").catch(()=>{})},600
 if(!db.set.seen){db.set.seen=1;save()}
 </script>
   
-<!-- BLITZED ARCADE ADMIN SHOP — PREVIEW ONLY -->
+<!-- BLITZED ARCADE ADMIN SHOP — SERVER-VERIFIED COIN TIERS -->
 <style>
-  #ba-shop {
-    display: none;
-    position: fixed;
-    inset: 0;
-    z-index: 999999;
-    overflow-y: auto;
-    padding: 24px;
-    background: rgba(4, 7, 22, .97);
-    color: #f4f7ff;
-    font-family: Arial, sans-serif;
-  }
-
-  #ba-shop * { box-sizing: border-box; }
-
-  #ba-shop .ba-wrap {
-    max-width: 1050px;
-    margin: 20px auto;
-  }
-
-  #ba-shop .ba-heading {
-    text-align: center;
-    color: #55eaff;
-    font-size: clamp(28px, 5vw, 44px);
-    margin: 10px 0;
-  }
-
-  #ba-shop .ba-subtitle {
-    text-align: center;
-    color: #c5cee9;
-    margin-bottom: 25px;
-  }
-
-  #ba-shop .ba-cards {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
-    gap: 18px;
-  }
-
-  #ba-shop .ba-card {
-    background: #111a35;
-    border: 1px solid #34466e;
-    border-radius: 16px;
-    padding: 22px;
-    text-align: center;
-  }
-
-  #ba-shop .ba-card h3 {
-    color: #70efff;
-    font-size: 23px;
-    margin: 8px 0;
-  }
-
-  #ba-shop .ba-price {
-    font-size: 30px;
-    font-weight: bold;
-    margin: 16px 0;
-  }
-
-  #ba-shop .ba-card p {
-    color: #d0d8f0;
-    line-height: 1.5;
-    min-height: 70px;
-  }
-
-  #ba-shop select,
-  #ba-shop button {
-    width: 100%;
-    padding: 12px;
-    margin-top: 10px;
-    border-radius: 9px;
-    font-size: 15px;
-  }
-
-  #ba-shop select {
-    color: white;
-    background: #202d50;
-    border: 1px solid #52668f;
-  }
-
-  #ba-shop button {
-    cursor: pointer;
-    color: #061021;
-    background: #55eaff;
-    border: 0;
-    font-weight: bold;
-  }
-
-  #ba-shop .ba-close {
-    display: block;
-    max-width: 220px;
-    margin: 25px auto 0;
-    color: white;
-    background: #303b59;
-  }
-
-  #ba-shop .ba-note {
-    text-align: center;
-    color: #ffc979;
-    line-height: 1.5;
-    margin-top: 22px;
-  }
-
-  #ba-shop #ba-message {
-    text-align: center;
-    color: #8bffbf;
-    margin-top: 18px;
-    min-height: 24px;
-  }
+  #ba-shop{display:none;position:fixed;inset:0;z-index:999999;overflow-y:auto;padding:24px;background:rgba(4,7,22,.97);color:#f4f7ff;font-family:Arial,sans-serif}
+  #ba-shop *{box-sizing:border-box}
+  #ba-shop .ba-wrap{max-width:1050px;margin:20px auto}
+  #ba-shop .ba-heading{text-align:center;color:#55eaff;font-size:clamp(28px,5vw,44px);margin:10px 0}
+  #ba-shop .ba-subtitle{text-align:center;color:#c5cee9;margin-bottom:25px}
+  #ba-shop .ba-cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:18px}
+  #ba-shop .ba-card{background:#111a35;border:1px solid #34466e;border-radius:16px;padding:22px;text-align:center}
+  #ba-shop .ba-card h3{color:#70efff;font-size:23px;margin:8px 0}
+  #ba-shop .ba-price{font-size:clamp(22px,3vw,30px);font-weight:bold;margin:16px 0}
+  #ba-shop .ba-card p{color:#d0d8f0;line-height:1.5;min-height:70px}
+  #ba-shop button{width:100%;padding:12px;margin-top:10px;border-radius:9px;font-size:15px;cursor:pointer;color:#061021;background:#55eaff;border:0;font-weight:bold}
+  #ba-shop button:disabled{cursor:not-allowed;opacity:.55}
+  #ba-shop .ba-close{display:block;max-width:220px;margin:25px auto 0;color:white;background:#303b59}
+  #ba-shop .ba-note{text-align:center;color:#ffc979;line-height:1.5;margin-top:22px}
+  #ba-shop #ba-message{text-align:center;color:#8bffbf;margin-top:18px;min-height:24px}
+  #ba-shop .ba-balance{text-align:center;color:#ffe28a;font-weight:bold;margin:14px 0}
+  #ba-shop .ba-current{color:#8bffbf;font-size:13px;min-height:20px}
 </style>
-
-<div id="ba-shop" role="dialog" aria-modal="true"
-     aria-labelledby="ba-shop-title">
+<div id="ba-shop" role="dialog" aria-modal="true" aria-labelledby="ba-shop-title">
   <div class="ba-wrap">
-    <h2 class="ba-heading" id="ba-shop-title">
-      ⚡ BLITZED ADMIN SHOP
-    </h2>
-
-    <div class="ba-subtitle">
-      Choose a package and preview its price.
-    </div>
-
+    <h2 class="ba-heading" id="ba-shop-title">⚡ BLITZED ADMIN SHOP</h2>
+    <div class="ba-subtitle">Unlock a permanent player-admin rank using your shared server coins.</div>
+    <div class="ba-balance" id="ba-balance">🪙 Sign in to view your server balance</div>
     <div class="ba-cards">
       <section class="ba-card">
         <h3>ADMIN LITE</h3>
-        <p>Admin badge and basic moderation features.</p>
-        <select aria-label="Admin Lite payment option">
-          <option value="29">₹29 / month</option>
-          <option value="199">₹199 / one-time</option>
-        </select>
-        <div class="ba-price">₹29</div>
-        <button type="button" data-ba-buy="Lite">
-          Preview option
-        </button>
+        <p>Entry-level admin rank and a special Admin Lite profile badge.</p>
+        <div class="ba-price">🪙 2,000,000,000</div>
+        <div class="ba-current" id="ba-lite-current"></div>
+        <button type="button" data-ba-buy="lite">Buy Admin Lite</button>
       </section>
-
       <section class="ba-card">
         <h3>ADMIN PRO</h3>
-        <p>Lite features plus player-management tools.</p>
-        <select aria-label="Admin Pro payment option">
-          <option value="79">₹79 / month</option>
-          <option value="499">₹499 / one-time</option>
-        </select>
-        <div class="ba-price">₹79</div>
-        <button type="button" data-ba-buy="Pro">
-          Preview option
-        </button>
+        <p>Higher player-admin rank with an upgraded Pro profile badge.</p>
+        <div class="ba-price">🪙 20,000,000,000</div>
+        <div class="ba-current" id="ba-pro-current"></div>
+        <button type="button" data-ba-buy="pro">Buy Admin Pro</button>
       </section>
-
       <section class="ba-card">
         <h3>ADMIN ULTIMATE</h3>
-        <p>Pro features plus advanced moderation and exclusive styling.</p>
-        <select aria-label="Admin Ultimate payment option">
-          <option value="149">₹149 / month</option>
-          <option value="999">₹999 / one-time</option>
-        </select>
-        <div class="ba-price">₹149</div>
-        <button type="button" data-ba-buy="Ultimate">
-          Preview option
-        </button>
+        <p>Top player-admin rank with exclusive Ultimate profile styling.</p>
+        <div class="ba-price">🪙 100,000,000,000</div>
+        <div class="ba-current" id="ba-ultimate-current"></div>
+        <button type="button" data-ba-buy="ultimate">Buy Admin Ultimate</button>
       </section>
     </div>
-
     <div id="ba-message" aria-live="polite"></div>
-
-    <div class="ba-note">
-      PREVIEW ONLY — no payment will be taken and no privileges
-      will be granted. Secure payment verification must be added
-      before purchases can go live.
-    </div>
-
-    <button type="button" class="ba-close" id="ba-shop-close">
-      Close Shop
-    </button>
+    <div class="ba-note">Purchases are permanent and use server-verified coins. These player ranks do not grant the owner's unrestricted server-admin powers or access to secret admin controls.</div>
+    <button type="button" class="ba-close" id="ba-shop-close">Close Shop</button>
   </div>
 </div>
-
 <script>
-(function () {
-  const shop = document.getElementById("ba-shop");
-  if (!shop || shop.dataset.initialized === "yes") return;
-  shop.dataset.initialized = "yes";
-
-  const cards = shop.querySelectorAll(".ba-card");
-
-  cards.forEach(function (card) {
-    const select = card.querySelector("select");
-    const price = card.querySelector(".ba-price");
-
-    function updatePrice() {
-      const amount = Number(select.value);
-      const label = select.selectedIndex === 0
-        ? " / month"
-        : " / one-time";
-      price.textContent = "₹" + amount + label;
-    }
-
-    select.addEventListener("change", updatePrice);
-    updatePrice();
-  });
-
-  shop.querySelectorAll("[data-ba-buy]").forEach(function (button) {
-    button.addEventListener("click", function () {
-      const card = button.closest(".ba-card");
-      const select = card.querySelector("select");
-      const plan = button.getAttribute("data-ba-buy");
-      const duration = select.selectedIndex === 0
-        ? "monthly"
-        : "one-time";
-
-      shop.querySelector("#ba-message").textContent =
-        plan + " (" + duration + ") selected. Preview only — no payment made.";
+(function(){
+  const shop=document.getElementById("ba-shop");
+  if(!shop||shop.dataset.initialized==="yes")return;
+  shop.dataset.initialized="yes";
+  const ranks=["lite","pro","ultimate"];
+  const labels={lite:"Admin Lite",pro:"Admin Pro",ultimate:"Admin Ultimate"};
+  const rank={null:0,lite:1,pro:2,ultimate:3};
+  let busy=false;
+  function message(text,isError=false){const el=shop.querySelector("#ba-message");el.textContent=text;el.style.color=isError?"#ff9b9b":"#8bffbf"}
+  function paint(){
+    const signedIn=!!window.__blitzedCloudUserId;
+    const owner=!!(window.__blitzedMe&&window.__blitzedMe.admin);
+    const current=window.__blitzedMe?.adminTier||null;
+    const coins=Number(window.__blitzedMe?.coins||0);
+    shop.querySelector("#ba-balance").textContent=signedIn?"🪙 Your shared balance: "+coins.toLocaleString("en-IN")+" coins":"Sign in to buy an admin rank.";
+    ranks.forEach(t=>{
+      const btn=shop.querySelector('[data-ba-buy="'+t+'"]');
+      const info=shop.querySelector("#ba-"+t+"-current");
+      const owned=rank[current]>=rank[t]&&rank[t]>0;
+      info.textContent=owner?"Owner account — full admin access":owned?(current===t?"Owned permanently":"Included in your "+labels[current]+" rank"):"";
+      btn.disabled=busy||!signedIn||owner||owned;
+      btn.textContent=owner?"Owner — free full access":owned?"Owned":current&&rank[current]<rank[t]?"Upgrade to "+labels[t]:"Buy "+labels[t];
     });
-  });
-
-  document.getElementById("ba-shop-close").addEventListener("click", function () {
-    shop.style.display = "none";
-  });
-
-  document.addEventListener("keydown", function (event) {
-    if (event.key === "Escape") shop.style.display = "none";
-  });
-
-  // Open the shop later using a dedicated, access-controlled button.
+  }
+  async function buy(tier){
+    if(busy)return;
+    if(!window.__blitzedCloudUserId){message("Please sign in first.",true);return}
+    if(window.__blitzedMe?.admin){message("Your owner account already has full admin access.");return}
+    const btn=shop.querySelector('[data-ba-buy="'+tier+'"]');
+    busy=true;paint();btn.textContent="Processing…";message("Checking your server wallet…");
+    try{
+      const result=await window.arcadeServer("admin_tier_purchase",{tier,request_id:crypto.randomUUID()});
+      if(result.balance!==undefined&&window.__blitzedMe){window.__blitzedMe.coins=Number(result.balance)}
+      if(window.__blitzedMe)window.__blitzedMe.adminTier=result.tier||tier;
+      if(typeof window.__blitzedRefreshUi==="function")window.__blitzedRefreshUi();
+      message(result.already_owned?"You already own this rank.":result.already_processed?"Purchase confirmed. Your rank is "+labels[result.tier||tier]+".":"Success! "+labels[result.tier||tier]+" unlocked permanently. "+Number(result.amount_spent||0).toLocaleString("en-IN")+" coins spent.");
+    }catch(err){message(err.message||"Purchase failed. No rank was granted.",true)}
+    finally{busy=false;paint()}
+  }
+  shop.querySelectorAll("[data-ba-buy]").forEach(btn=>btn.addEventListener("click",()=>buy(btn.dataset.baBuy)));
+  document.getElementById("ba-shop-close").addEventListener("click",()=>{shop.style.display="none"});
+  document.addEventListener("keydown",e=>{if(e.key==="Escape")shop.style.display="none"});
+  window.openAdminShop=async function(){shop.style.display="block";message("");paint();if(window.__blitzedCloudUserId){try{const d=await window.arcadeServer("admin_tier_status");if(window.__blitzedMe)window.__blitzedMe.adminTier=d.tier||null;paint()}catch(e){message("Could not refresh your admin rank. Try again.",true)}}};
+  window.__blitzedPaintAdminShop=paint;
 })();
 </script>
 <!-- END BLITZED ARCADE ADMIN SHOP -->
