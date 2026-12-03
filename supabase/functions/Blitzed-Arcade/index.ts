@@ -62,6 +62,40 @@ Deno.serve(async (req: Request) => {
     ? new URL(req.url).searchParams.get("action") || "profile"
     : String(payload.action || "");
 
+  if (action === "admin_tier_status") {
+    const { data: owner, error: ownerError } = await admin.rpc("is_arcade_coin_admin", { p_user_id: user.id });
+    if (ownerError) {
+      console.error("Admin tier owner lookup failed", ownerError.message);
+      return json({ error: "Could not verify admin tier status" }, 500);
+    }
+    const { data: row, error: tierError } = await admin.from("arcade_admin_tiers")
+      .select("tier").eq("user_id", user.id).maybeSingle();
+    if (tierError) {
+      console.error("Admin tier lookup failed", tierError.message);
+      return json({ error: "Could not load admin tier" }, 500);
+    }
+    return json({ is_owner: owner === true, tier: owner === true ? "ultimate" : (row?.tier || null) });
+  }
+
+  if (action === "admin_tier_purchase") {
+    const tier = typeof payload.tier === "string" ? payload.tier.toLowerCase() : "";
+    const requestId = typeof payload.request_id === "string" ? payload.request_id : "";
+    if (!["lite", "pro", "ultimate"].includes(tier) || !UUID_RE.test(requestId)) {
+      return json({ error: "Choose a valid admin tier and try again" }, 400);
+    }
+    const { data, error } = await admin.rpc("purchase_arcade_admin_tier", {
+      p_user_id: user.id,
+      p_tier: tier,
+      p_request_id: requestId,
+    });
+    if (error) {
+      console.error("Admin tier purchase failed", error.message);
+      return json({ error: "Admin tier purchase could not be completed" }, 500);
+    }
+    if (!data?.success) return json(data, 409);
+    return json(data);
+  }
+
   if (action === "admin_status") {
     const { data, error } = await admin.rpc("is_arcade_coin_admin", { p_user_id: user.id });
     if (error) {
