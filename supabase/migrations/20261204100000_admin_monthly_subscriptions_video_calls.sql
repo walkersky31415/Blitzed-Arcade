@@ -224,6 +224,7 @@ begin
     else v_fee:=1500000000;
     end if;
 
+    v_balance:=null;
     update public.arcade_wallets
        set balance=balance-v_fee,updated_at=now()
      where user_id=v_row.user_id and balance>=v_fee
@@ -273,6 +274,7 @@ create table if not exists public.arcade_call_signals(
 create index if not exists arcade_call_signals_recipient_created_idx
   on public.arcade_call_signals(recipient_id,created_at desc);
 alter table public.arcade_call_signals enable row level security;
+revoke all on public.arcade_call_signals from anon,authenticated;
 drop policy if exists "friends can receive call signals" on public.arcade_call_signals;
 create policy "friends can receive call signals"
 on public.arcade_call_signals for select to authenticated
