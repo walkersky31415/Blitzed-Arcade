@@ -69,23 +69,47 @@ Deno.serve(async (req: Request) => {
       return json({ error: "Could not verify admin tier status" }, 500);
     }
     const { data: row, error: tierError } = await admin.from("arcade_admin_tiers")
-      .select("tier,status,next_billing_at").eq("user_id", user.id).maybeSingle();
+      .select("tier,status,next_billing_at,billing_type").eq("user_id", user.id).maybeSingle();
     if (tierError) {
       console.error("Admin tier lookup failed", tierError.message);
       return json({ error: "Could not load admin tier" }, 500);
     }
-    const active = row?.status === "active" && !!row?.next_billing_at && Date.parse(row.next_billing_at) > Date.now();
+    const active = row?.status === "active" && (row?.billing_type === "one_time" || (!!row?.next_billing_at && Date.parse(row.next_billing_at) > Date.now()));
     const monthlyFees = { lite: 250000000, pro: 750000000, ultimate: 1500000000 };
     return json({
       is_owner: owner === true,
       tier: owner === true ? "ultimate" : (active ? row?.tier : null),
       status: owner === true ? "owner" : (active ? "active" : (row ? "expired" : "none")),
       next_billing_at: active ? row?.next_billing_at : null,
-      monthly_fee: active ? monthlyFees[row?.tier as keyof typeof monthlyFees] : 0
+      billing_type: active ? (row?.billing_type || "monthly") : null,
+      monthly_fee: active && row?.billing_type !== "one_time" ? monthlyFees[row?.tier as keyof typeof monthlyFees] : 0
     });
   }
 
+  if (action === "admin_tier_purchase_once") {
+    const tier = typeof payload.tier === "string" ? payload.tier.toLowerCase() : "";
+    const requestId = typeof payload.request_id === "string" ? payload.request_id : "";
+    if (!["lite", "pro", "ultimate"].includes(tier) || !UUID_RE.test(requestId)) {
+      return json({ error: "Choose a valid admin tier and try again" }, 400);
+    }
+    const { data, error } = await admin.rpc("purchase_arcade_admin_tier_once", {
+      p_user_id: user.id, p_tier: tier, p_request_id: requestId,
+    });
+    if (error) {
+      console.error("One-time admin tier purchase failed", error.message);
+      return json({ error: "One-time admin tier purchase could not be completed" }, 500);
+    }
+    if (!data?.success) return json(data, 409);
+    return json(data);
+  }
+
   if (action === "admin_tier_purchase") {
+    const { data: currentTier, error: currentTierError } = await admin.from("arcade_admin_tiers")
+      .select("tier,status,billing_type").eq("user_id", user.id).maybeSingle();
+    if (currentTierError) return json({ error: "Could not verify your current admin tier" }, 500);
+    if (currentTier?.status === "active" && currentTier?.billing_type === "one_time") {
+      return json({ error: "You already own a permanent admin tier. Use a one-time coin upgrade instead." }, 409);
+    }
     const tier = typeof payload.tier === "string" ? payload.tier.toLowerCase() : "";
     const requestId = typeof payload.request_id === "string" ? payload.request_id : "";
     if (!["lite", "pro", "ultimate"].includes(tier) || !UUID_RE.test(requestId)) {

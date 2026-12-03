@@ -2103,56 +2103,74 @@ setInterval(()=>{if(cloudUserId)arcadeServer("presence_ping").catch(()=>{})},600
 if(!db.set.seen){db.set.seen=1;save()}
 </script>
   
-<!-- BLITZED ARCADE ADMIN SHOP — SERVER-VERIFIED COIN TIERS -->
+<!-- BLITZED ARCADE ADMIN SHOP — FOUR PAYMENT OPTIONS -->
 <style>
   #ba-shop{display:none;position:fixed;inset:0;z-index:999999;overflow-y:auto;padding:24px;background:rgba(4,7,22,.97);color:#f4f7ff;font-family:Arial,sans-serif}
   #ba-shop *{box-sizing:border-box}
-  #ba-shop .ba-wrap{max-width:1050px;margin:20px auto}
+  #ba-shop .ba-wrap{max-width:1100px;margin:20px auto}
   #ba-shop .ba-heading{text-align:center;color:#55eaff;font-size:clamp(28px,5vw,44px);margin:10px 0}
-  #ba-shop .ba-subtitle{text-align:center;color:#c5cee9;margin-bottom:25px}
-  #ba-shop .ba-cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:18px}
+  #ba-shop .ba-subtitle{text-align:center;color:#c5cee9;margin-bottom:25px;line-height:1.5}
+  #ba-shop .ba-cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:18px}
   #ba-shop .ba-card{background:#111a35;border:1px solid #34466e;border-radius:16px;padding:22px;text-align:center}
   #ba-shop .ba-card h3{color:#70efff;font-size:23px;margin:8px 0}
-  #ba-shop .ba-price{font-size:clamp(22px,3vw,30px);font-weight:bold;margin:16px 0}
-  #ba-shop .ba-card p{color:#d0d8f0;line-height:1.5;min-height:70px}
-  #ba-shop button{width:100%;padding:12px;margin-top:10px;border-radius:9px;font-size:15px;cursor:pointer;color:#061021;background:#55eaff;border:0;font-weight:bold}
+  #ba-shop .ba-price{font-size:16px;font-weight:bold;margin:12px 0 6px}
+  #ba-shop .ba-group{border-top:1px solid #34466e;margin-top:14px;padding-top:10px;text-align:left}
+  #ba-shop .ba-group strong{display:block;color:#b9c9ee;font-size:13px;letter-spacing:.5px;margin:5px 0}
+  #ba-shop .ba-card p{color:#d0d8f0;line-height:1.5;min-height:58px}
+  #ba-shop button{width:100%;padding:12px;margin-top:8px;border-radius:9px;font-size:14px;cursor:pointer;color:#061021;background:#55eaff;border:0;font-weight:bold}
+  #ba-shop button.ba-rupee{background:#d5b7ff;color:#170c2c}
   #ba-shop button:disabled{cursor:not-allowed;opacity:.55}
   #ba-shop .ba-close{display:block;max-width:220px;margin:25px auto 0;color:white;background:#303b59}
   #ba-shop .ba-note{text-align:center;color:#ffc979;line-height:1.5;margin-top:22px}
   #ba-shop #ba-message{text-align:center;color:#8bffbf;margin-top:18px;min-height:24px}
   #ba-shop .ba-balance{text-align:center;color:#ffe28a;font-weight:bold;margin:14px 0}
-  #ba-shop .ba-current{color:#8bffbf;font-size:13px;min-height:20px}
+  #ba-shop .ba-current{color:#8bffbf;font-size:13px;min-height:20px;margin:6px 0}
 </style>
 <div id="ba-shop" role="dialog" aria-modal="true" aria-labelledby="ba-shop-title">
   <div class="ba-wrap">
     <h2 class="ba-heading" id="ba-shop-title">⚡ BLITZED ADMIN SHOP</h2>
-    <div class="ba-subtitle">Choose a monthly player-admin subscription. Your wallet is charged every month until it expires or you stop renewing.</div>
+    <div class="ba-subtitle">Choose a tier and payment type. Coin subscriptions renew monthly; one-time coin purchases never renew.</div>
     <div class="ba-balance" id="ba-balance">🪙 Sign in to view your server balance</div>
     <div class="ba-cards">
       <section class="ba-card">
-        <h3>ADMIN LITE</h3>
-        <p>Entry-level player-admin subscription and an Admin Lite profile badge.</p>
-        <div class="ba-price">🪙 250,000,000 / month</div>
+        <h3>ADMIN LITE</h3><p>Entry-level player-admin subscription and an Admin Lite profile badge.</p>
         <div class="ba-current" id="ba-lite-current"></div>
-        <button type="button" data-ba-buy="lite">Buy Admin Lite</button>
+        <div class="ba-group"><strong>IN-GAME COINS</strong>
+          <div class="ba-price">2,000,000,000 coins · One-time</div><button type="button" data-ba-buy-once="lite">Buy Lite permanently</button>
+          <div class="ba-price">250,000,000 coins · Monthly</div><button type="button" data-ba-buy="lite">Subscribe monthly</button>
+        </div>
+        <div class="ba-group"><strong>RUPEES (NOT AVAILABLE YET)</strong>
+          <div class="ba-price">₹199 · One-time</div><button type="button" class="ba-rupee" data-ba-rupee>Pay ₹199 once</button>
+          <div class="ba-price">₹29 · Monthly</div><button type="button" class="ba-rupee" data-ba-rupee>Pay ₹29/month</button>
+        </div>
       </section>
       <section class="ba-card">
-        <h3>ADMIN PRO</h3>
-        <p>Higher player-admin subscription and an upgraded Pro profile badge.</p>
-        <div class="ba-price">🪙 750,000,000 / month</div>
+        <h3>ADMIN PRO</h3><p>Higher player-admin subscription and an upgraded Pro profile badge.</p>
         <div class="ba-current" id="ba-pro-current"></div>
-        <button type="button" data-ba-buy="pro">Buy Admin Pro</button>
+        <div class="ba-group"><strong>IN-GAME COINS</strong>
+          <div class="ba-price">20,000,000,000 coins · One-time</div><button type="button" data-ba-buy-once="pro">Buy Pro permanently</button>
+          <div class="ba-price">750,000,000 coins · Monthly</div><button type="button" data-ba-buy="pro">Subscribe monthly</button>
+        </div>
+        <div class="ba-group"><strong>RUPEES (NOT AVAILABLE YET)</strong>
+          <div class="ba-price">₹499 · One-time</div><button type="button" class="ba-rupee" data-ba-rupee>Pay ₹499 once</button>
+          <div class="ba-price">₹79 · Monthly</div><button type="button" class="ba-rupee" data-ba-rupee>Pay ₹79/month</button>
+        </div>
       </section>
       <section class="ba-card">
-        <h3>ADMIN ULTIMATE</h3>
-        <p>Top player-admin subscription and exclusive Ultimate profile styling.</p>
-        <div class="ba-price">🪙 1,500,000,000 / month</div>
+        <h3>ADMIN ULTIMATE</h3><p>Top player-admin subscription and exclusive Ultimate profile styling.</p>
         <div class="ba-current" id="ba-ultimate-current"></div>
-        <button type="button" data-ba-buy="ultimate">Buy Admin Ultimate</button>
+        <div class="ba-group"><strong>IN-GAME COINS</strong>
+          <div class="ba-price">100,000,000,000 coins · One-time</div><button type="button" data-ba-buy-once="ultimate">Buy Ultimate permanently</button>
+          <div class="ba-price">1,500,000,000 coins · Monthly</div><button type="button" data-ba-buy="ultimate">Subscribe monthly</button>
+        </div>
+        <div class="ba-group"><strong>RUPEES (NOT AVAILABLE YET)</strong>
+          <div class="ba-price">₹999 · One-time</div><button type="button" class="ba-rupee" data-ba-rupee>Pay ₹999 once</button>
+          <div class="ba-price">₹149 · Monthly</div><button type="button" class="ba-rupee" data-ba-rupee>Pay ₹149/month</button>
+        </div>
       </section>
     </div>
     <div id="ba-message" aria-live="polite"></div>
-    <div class="ba-note">Subscriptions renew every month from your shared coin wallet. If your wallet cannot cover a renewal, the subscription expires and its rank badge is removed. Paid ranks cannot create, transfer, gift or donate coins, and never grant the owner's unrestricted powers.</div>
+    <div class="ba-note">Monthly coin plans renew from your shared coin wallet. If a renewal cannot be paid, the subscription expires. One-time coin purchases are permanent. Paid tiers cannot send or receive friend donations and never grant the owner's unrestricted powers.</div>
     <button type="button" class="ba-close" id="ba-shop-close">Close Shop</button>
   </div>
 </div>
@@ -2170,39 +2188,60 @@ if(!db.set.seen){db.set.seen=1;save()}
     const signedIn=!!window.__blitzedCloudUserId;
     const owner=!!(window.__blitzedMe&&window.__blitzedMe.admin);
     const current=window.__blitzedMe?.adminTier||null;
+    const billing=window.__blitzedMe?.adminTierBillingType||"monthly";
     const coins=Number(window.__blitzedMe?.coins||0);
     shop.querySelector("#ba-balance").textContent=signedIn?"🪙 Your shared balance: "+coins.toLocaleString("en-IN")+" coins":"Sign in to buy an admin rank.";
     ranks.forEach(t=>{
-      const btn=shop.querySelector('[data-ba-buy="'+t+'"]');
       const info=shop.querySelector("#ba-"+t+"-current");
       const owned=rank[current]>=rank[t]&&rank[t]>0;
       const next=window.__blitzedMe?.adminTierNextBillingAt;
       const when=next?new Date(next).toLocaleDateString():"";
-      info.textContent=owner?"Owner account — full admin access":owned?(current===t?"Active · renews "+when:"Included in your "+labels[current]+" subscription"):window.__blitzedMe?.adminTierStatus==="expired"?"Previous subscription expired":"";
-
-      btn.disabled=busy||!signedIn||owner||owned;
-      btn.textContent=owner?"Owner — free full access":owned?"Active":current&&rank[current]<rank[t]?"Upgrade to "+labels[t]:"Subscribe to "+labels[t];
+      info.textContent=owner?"Owner account — full admin access":owned?(billing==="one_time"?"Permanent purchase · no renewal":(current===t?"Monthly · renews "+when:"Included in your "+labels[current]+" subscription")):window.__blitzedMe?.adminTierStatus==="expired"?"Previous subscription expired":"";
+      const once=shop.querySelector('[data-ba-buy-once="'+t+'"]');
+      const monthly=shop.querySelector('[data-ba-buy="'+t+'"]');
+      once.disabled=busy||!signedIn||owner||(billing==="one_time"&&owned)||rank[current]>rank[t];
+      monthly.disabled=busy||!signedIn||owner||owned||billing==="one_time"&&!!current;
+      once.textContent=owner?"Owner — free full access":owned?"Already owned":"Buy "+labels[t]+" once";
+      monthly.textContent=owner?"Owner — free full access":owned?"Active":billing==="one_time"&&current?"Permanent tier already active":"Subscribe monthly";
     });
   }
-  async function buy(tier){
+  async function buy(tier,oneTime){
     if(busy)return;
     if(!window.__blitzedCloudUserId){message("Please sign in first.",true);return}
     if(window.__blitzedMe?.admin){message("Your owner account already has full admin access.");return}
-    const btn=shop.querySelector('[data-ba-buy="'+tier+'"]');
+    const selector=oneTime?'[data-ba-buy-once="'+tier+'"]':'[data-ba-buy="'+tier+'"]';
+    const btn=shop.querySelector(selector);
     busy=true;paint();btn.textContent="Processing…";message("Checking your server wallet…");
     try{
-      const result=await window.arcadeServer("admin_tier_purchase",{tier,request_id:crypto.randomUUID()});
-      if(result.balance!==undefined&&window.__blitzedMe){window.__blitzedMe.coins=Number(result.balance)}
-      if(window.__blitzedMe){window.__blitzedMe.adminTier=result.tier||tier;window.__blitzedMe.adminTierStatus=result.status||"active";window.__blitzedMe.adminTierNextBillingAt=result.next_billing_at||null;}
+      const action=oneTime?"admin_tier_purchase_once":"admin_tier_purchase";
+      const result=await window.arcadeServer(action,{tier,request_id:crypto.randomUUID()});
+      if(result.balance!==undefined&&window.__blitzedMe)window.__blitzedMe.coins=Number(result.balance);
+      if(window.__blitzedMe){
+        window.__blitzedMe.adminTier=result.tier||tier;
+        window.__blitzedMe.adminTierStatus=result.status||"active";
+        window.__blitzedMe.adminTierBillingType=oneTime?"one_time":"monthly";
+        window.__blitzedMe.adminTierNextBillingAt=result.next_billing_at||null;
+      }
       if(typeof window.__blitzedRefreshUi==="function")window.__blitzedRefreshUi();
-      message(result.already_owned?"Your subscription is already active.":result.already_processed?"Payment confirmed. Your subscription is active.":"Success! "+labels[result.tier||tier]+" subscription started. "+Number(result.amount_spent||0).toLocaleString("en-IN")+" coins charged now; next renewal "+(result.next_billing_at?new Date(result.next_billing_at).toLocaleDateString():"next month")+".");
+      message(result.already_owned?"Your tier is already active.":oneTime?"Success! "+labels[result.tier||tier]+" is now permanent. "+Number(result.amount_spent||0).toLocaleString("en-IN")+" coins charged once.":"Success! "+labels[result.tier||tier]+" monthly subscription started. "+Number(result.amount_spent||0).toLocaleString("en-IN")+" coins charged now; next renewal "+(result.next_billing_at?new Date(result.next_billing_at).toLocaleDateString():"next month")+".");
     }catch(err){message(err.message||"Purchase failed. No rank was granted.",true)}
     finally{busy=false;paint()}
   }
-  shop.querySelectorAll("[data-ba-buy]").forEach(btn=>btn.addEventListener("click",()=>buy(btn.dataset.baBuy)));
+  shop.querySelectorAll("[data-ba-buy]").forEach(btn=>btn.addEventListener("click",()=>buy(btn.dataset.baBuy,false)));
+  shop.querySelectorAll("[data-ba-buy-once]").forEach(btn=>btn.addEventListener("click",()=>buy(btn.dataset.baBuyOnce,true)));
+  shop.querySelectorAll("[data-ba-rupee]").forEach(btn=>btn.addEventListener("click",()=>message("Error: Not programmed yet. Please try coins payment.",true)));
   document.getElementById("ba-shop-close").addEventListener("click",()=>{shop.style.display="none"});
   document.addEventListener("keydown",e=>{if(e.key==="Escape")shop.style.display="none"});
-  window.openAdminShop=async function(){shop.style.display="block";message("");paint();if(window.__blitzedCloudUserId){try{const d=await window.arcadeServer("admin_tier_status");if(window.__blitzedMe)window.__blitzedMe.adminTier=d.tier||null;paint()}catch(e){message("Could not refresh your admin rank. Try again.",true)}}};
+  window.openAdminShop=async function(){
+    shop.style.display="block";message("");paint();
+    if(window.__blitzedCloudUserId){
+      try{
+        const d=await window.arcadeServer("admin_tier_status");
+        if(window.__blitzedMe){window.__blitzedMe.adminTier=d.tier||null;window.__blitzedMe.adminTierStatus=d.status||"none";window.__blitzedMe.adminTierBillingType=d.billing_type||null;window.__blitzedMe.adminTierNextBillingAt=d.next_billing_at||null;}
+        paint();
+      }catch(e){message("Could not refresh your admin rank. Try again.",true)}
+    }
+  };
   window.__blitzedPaintAdminShop=paint;
 })();
 </script>
