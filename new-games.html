@@ -93,7 +93,7 @@ function initGame(){
   case 4:S.x=450;S.y=260;S.asteroids=[];S.relics=[];S.beacons=[{x:160,y:120,on:false},{x:740,y:360,on:false},{x:450,y:100,on:false}];S.shield=0;S.spawn=0;S.stars=[];for(let i=0;i<75;i++)S.stars.push({x:rand(0,W),y:rand(0,H),z:rand(.3,1)});break;
   case 5:S.grid=Array(20).fill(0);S.tick=0;S.happy=70;S.parkCoins=250;S.visitors=0;S.income=0;S.selected=1;S.days=1;break;
   case 6:S.lane=1;S.core=100;S.orbs=[];S.shield=0;S.shieldCD=0;S.spawn=20;S.intercepts=0;break;
-  case 7:S.x=190;S.y=390;S.ground=390;S.obstacles=[];S.dist=0;S.jumpReady=true;S.lastLand=0;S.combo=0;S.route=0;break;
+  case 7:S.x=190;S.y=390;S.ground=390;S.obstacles=[];S.dist=0;S.jumpReady=true;S.wasGrounded=true;S.lastLand=0;S.combo=0;S.route=0;break;
   case 8:S.x=220;S.y=250;S.gates=[];S.wind=0;S.route=0;S.spawn=20;S.stability=100;S.clouds=[];break;
   case 9:S.lane=1;S.x=450;S.traffic=[];S.tokens=[];S.spawn=15;S.boost=100;S.calls=0;break;
   case 10:S.x=1;S.y=1;S.map=makeDungeon();S.keys=0;S.relics=0;S.items=[{x:2,y:4,kind:"key",got:false},{x:5,y:2,kind:"relic",got:false},{x:7,y:5,kind:"key",got:false},{x:8,y:6,kind:"relic",got:false}];S.guardians=[{x:5,y:1,dir:1},{x:4,y:7,dir:0}];S.switches=[{x:5,y:5,on:false},{x:7,y:6,on:false}];S.exitOpen=false;break;
@@ -239,8 +239,8 @@ function update(dt){
   break;
  case 7: // Rooftop Rush
   s.dist+=dt*(5+level*.22);s.x=190;s.vy+=.68*dt;s.y+=s.vy*dt;
-  if(s.y>s.ground){s.y=s.ground;s.vy=0;if(frame-s.lastLand<95)s.combo++;else s.combo=1;s.lastLand=frame;s.jumpReady=true;if(s.combo>1)add(s.combo*4)}
-  if((edge(" ")||edge("ArrowUp")||edge("w"))&&s.jumpReady){s.vy=-13.2;s.jumpReady=false}
+  if(s.y>=s.ground){s.y=s.ground;s.vy=0;if(!s.wasGrounded){if(frame-s.lastLand<95)s.combo++;else s.combo=1;s.lastLand=frame;if(s.combo>1)add(s.combo*4)}s.wasGrounded=true;s.jumpReady=true}else s.wasGrounded=false;
+  if((edge(" ")||edge("ArrowUp")||edge("w"))&&s.jumpReady){s.vy=-13.2;s.jumpReady=false;s.wasGrounded=false}
   if(Math.random()<.019*dt)s.obstacles.push({x:950,y:390,type:Math.random()<.6?"gap":"barrier",w:rand(45,90)});
   for(const o of s.obstacles){o.x-=(6+level*.3)*dt;if(o.x<230&&o.x>135){if(o.type==="gap"&&s.y>370)hit();if(o.type==="barrier"&&s.y>360)hit()}}
   s.obstacles=s.obstacles.filter(o=>o.x>-100);
@@ -320,10 +320,8 @@ function draw(){
  text("♥ "+s.hp,835,30,18,"#ff9eb1","right");
  if(game===0||game===9){
   for(const o of s.traffic)car(150+o.lane*300,o.y,o.type==="truck"?"#e4a75d":"#f26d85");
-  for(const p of s.pickups)text("✦",p.x,p.y,26,"#ffe58a","center");
-  car(s.x,425,game===0?"#54e8ff":"#71d6a1");
-  text(game===0?"NITRO "+Math.floor(s.boost)+"%":"BOOST "+Math.floor(s.boost)+"%",730,490,15,"#ffe58a");
-  text(game===0?"CHECKPOINTS "+s.checkpoints:"CALLS "+s.calls,450,85,16,"#eafaff","center");
+  if(game===0){for(const p of s.pickups)text("✦",p.x,p.y,26,"#ffe58a","center");car(s.x,425,"#54e8ff");text("NITRO "+Math.floor(s.boost)+"%",730,490,15,"#ffe58a");text("CHECKPOINTS "+s.checkpoints,450,85,16,"#eafaff","center")}
+  else{for(const p of s.tokens)text("✚",150+p.lane*300,p.y,24,"#9cffbf","center");car(s.x,425,"#71d6a1");text("BOOST "+Math.floor(s.boost)+"%",730,490,15,"#ffe58a");text("CALLS "+s.calls,450,85,16,"#eafaff","center")}
  }else if(game===1){
   rect(0,435,W,85,"#335d36");for(const o of s.obstacles)text(o.type==="rock"?"🪨":"🌿",o.x,o.y,36,"#fff","center");
   for(const p of s.supplies)text("🍓",p.x,p.y,24,"#fff","center");
