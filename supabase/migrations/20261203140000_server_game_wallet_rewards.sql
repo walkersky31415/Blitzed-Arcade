@@ -45,7 +45,7 @@ begin
   where user_id=p_user_id and claim_date=v_today for update;
   v_grant := least(p_amount,greatest(0,250000-v_total));
   if v_grant <= 0 then
-    return jsonb_build_object('success',false,'error','Daily arcade reward limit reached. Your other game rewards remain available tomorrow.');
+    return jsonb_build_object('success',false,'error','Daily arcade reward limit reached. Try again tomorrow.');
   end if;
   insert into private.arcade_game_reward_claims(user_id,request_id,source,amount)
   values(p_user_id,p_request_id,p_source,v_grant);
