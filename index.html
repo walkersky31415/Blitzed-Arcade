@@ -512,9 +512,15 @@ input::placeholder,textarea::placeholder{color:#91a7c9}
 <section id="s_ach" class="scr page"><div class="hero"><h1 style="font-size:44px">🏅 ACHIEVEMENTS</h1></div>
 <div class="grid" id="achGrid"></div><br><button class="sec" onclick="show('menu')">← Back</button></section>
 
-<section id="s_admin" class="scr page"><div class="hero"><h1 style="font-size:44px">🛡️ SERVER ADMIN</h1><p>Manage coin balances for players across the server.</p></div>
-<div class="card col"><p class="mu">Changes are recorded in the server audit log. Each adjustment is limited to 1,000,000 coins. Removals cannot make a balance negative.</p><input id="admSearch" type="search" placeholder="Search player names…" aria-label="Search player names" oninput="filterAdminPlayers()"><p id="admStatus" class="mu">Loading server player list…</p><div id="admList" class="col"></div></div><br><button class="sec" onclick="show('menu')">← Back</button></section>
+<section id="s_admin" class="scr page"><div class="hero"><h1 style="font-size:44px">🛡️ SERVER ADMIN</h1><p id="admIntro">Owner-only coin management and tier-based player moderation.</p></div>
+<div class="card col" id="admOwnerTools"><p class="mu">Owner-only coin changes are recorded in the private server audit log. Each adjustment is limited to 1,000,000 coins. Removals cannot make a balance negative.</p><input id="admSearch" type="search" placeholder="Search player names…" aria-label="Search player names" oninput="filterAdminPlayers()"><p id="admStatus" class="mu">Loading server player list…</p><div id="admList" class="col"></div></div><br><button class="sec" onclick="show('menu')">← Back</button></section>
 
+<div id="admPaidPanel" class="card col" hidden>
+<h2>🛡️ Player Moderation</h2><p id="admPaidStatus" class="mu">Loading player accounts…</p>
+<input id="admPaidSearch" type="search" placeholder="Search players…" aria-label="Search players" oninput="filterPaidModeration()">
+<div id="admPaidPlayers" class="col"></div><hr><h2>📨 Player Reports</h2>
+<p class="mu">Reports are visible to all paid tiers. Pro and Ultimate can update report status.</p>
+<div id="admPaidReports" class="col"></div><div id="admUltimateStats" class="col"></div></div>
 <section id="s_mini" class="scr page"><div class="hero"><h1 style="font-size:44px">🧠 MINIGAMES</h1><p>One round at a time for quick coins. 5 rounds of each game per day.</p></div>
 <h2 style="margin:18px 0 10px;color:#ffcf70">⚡ QUICK SKILL CHALLENGES</h2><div class="grid"><div class="card item"><b>🔢 Maths</b><span id="qmL" class="mu"></span><button id="qmB" onclick="quiz('m')">Play</button></div>
 <div class="card item"><b>✏️ Spelling</b><span id="qsL" class="mu"></span><button id="qsB" onclick="quiz('s')">Play</button></div>
@@ -932,7 +938,7 @@ const rewardSources={menu:"arcade",game:"space",bgame:"block",tgame:"tsunami",ng
 if(rewardSources[id])activeRewardSource=rewardSources[id];
 if(me&&me.dig&&id!=="dig")persist();if(id!=="pen"){if(pk)pk.live=false;cancelAnimationFrame(pkRaf)}if(id!=="srace")clearTimeout(srT);
 if(id==="menu"&&me&&!me.guest&&me.runs>5&&Date.now()-Math.max(db.set.lb||0,db.set.nag||0)>7*864e5){db.set.nag=Date.now();save();hint("Tip: Settings → Export makes a backup of your progress.")}
-if(id==="admin"&&!(me&&me.admin))return;
+if(id==="admin"&&!(me&&(me.admin||(me.adminTier&&me.adminTierStatus==="active"))))return;
 if(id==="login")say("")
 if(["shop","ach","mini","boss","miss","dig","tsu","farm","fish","coll","pen"].includes(id))need();
 document.querySelectorAll(".scr").forEach(s=>s.classList.remove("on"));
@@ -948,7 +954,7 @@ function ui(){if($("s_menu").classList.contains("on"))hub();
 $("acct").innerHTML=me?`<span>${me.admin?"🛡️ OWNER ":me.adminTier?"🛡️ "+esc(me.adminTier.toUpperCase())+" ":""}${me.stars?"⭐"+me.stars+" ":""}${esc(me.name)} <small class="mu">${esc(me.title||"Rookie")}</small>${me.guest?" (guest, not saved)":me.admin?" (not saved)":""}</span><button type="button" class="wallet-pill" onclick="show(\u0022wallet\u0022)" title="Open shared arcade wallet">🪙 ${me.coins>=1e9?fmt(me.coins):me.coins}</button>`:`<span class="mu">Not logged in</span>`;
 const m=me||{coins:0,level:1,best:0,total:0};
 $("sc").textContent=m.coins>=1e9?fmt(m.coins):m.coins;$("sl").textContent=m.level;$("sb").textContent=m.best;$("st").textContent=m.total;$("sd").textContent=fmt((m.dig&&m.dig.max)||0)+" m";
-$("bIn").hidden=!!(me&&!me.guest);$("bOut").hidden=!(me&&!me.guest);$("bAdm").hidden=!(me&&me.admin)}
+$("bIn").hidden=!!(me&&!me.guest);$("bOut").hidden=!(me&&!me.guest);$("bAdm").hidden=!(me&&(me.admin||(me.adminTier&&me.adminTierStatus==="active")))}
 
 /* ---------- accounts ---------- */
 const say=(t,ok)=>{const m=$("lm");m.textContent=t;m.className=ok?"grn2":"err"};
@@ -1210,7 +1216,11 @@ async function logout(){
 let adminPlayersCache = [];
 async function admin(){
   const list=$("admList"), status=$("admStatus");
-  if(!cloudUserId || !me?.admin){ status.textContent="Server admin permission is required."; list.innerHTML=""; return; }
+  if(!cloudUserId || !(me?.admin || (me?.adminTier && me?.adminTierStatus==="active"))){status.textContent="An active Admin tier is required.";list.innerHTML="";return;}
+  $("admOwnerTools").hidden=!me.admin;$("admPaidPanel").hidden=!!me.admin;
+  $("admIntro").textContent=me.admin?"Owner Admin · full server access. Paid-tier coin changes remain unavailable.":me.adminTier.toUpperCase()+" · moderation tools only. Coin changes and admin promotion are owner-only.";
+  if(!me.admin){await adminPaid();return;}
+
   status.textContent="Loading server player list…"; list.innerHTML="";
   try{
     const data=await arcadeServer("admin_players");
@@ -1246,6 +1256,82 @@ async function admin(){
     filterAdminPlayers();
   }catch(err){status.textContent=err.message||"Could not load server players.";list.innerHTML="";}
 }
+
+async function adminPaid(){
+  const status=$("admPaidStatus"),list=$("admPaidPlayers"),reports=$("admPaidReports"),stats=$("admUltimateStats");
+  const tier=String(me?.adminTier||"lite"),rank={lite:1,pro:2,ultimate:3}[tier]||0;
+  status.textContent="Loading player accounts…";list.innerHTML="";reports.innerHTML="";stats.innerHTML="";
+  try{
+    const data=await arcadeServer("admin_moderation_players"),players=Array.isArray(data.players)?data.players:[];
+    status.textContent="Showing "+players.length+" player accounts. Your "+tier.toUpperCase()+" permissions are checked by the server.";
+    for(const p of players){
+      const row=document.createElement("div");row.className="card col";row.dataset.search=(p.username+" "+p.user_id).toLowerCase();
+      const heading=document.createElement("div");
+      heading.innerHTML="<b>"+esc(p.username)+"</b><br><small class='mu'>Level "+Number(p.level||1)+" · Coins "+Number(p.coins||0).toLocaleString()+" · Account "+esc(p.user_id.slice(0,8))+"…"+(p.admin_tier?" · Admin "+esc(p.admin_tier.toUpperCase()):"")+"</small>";
+      const restriction=document.createElement("small");restriction.className="mu";
+      restriction.textContent=(p.restrictions||[]).map(x=>x.type.toUpperCase()+" until "+(x.expires_at?new Date(x.expires_at).toLocaleString():"further notice")).join(" · ")||"No active mute or ban";
+      const controls=document.createElement("div");controls.className="row";
+      const add=(label,kind,hours=0)=>{const b=document.createElement("button");b.type="button";b.textContent=label;b.addEventListener("click",()=>runPaidModeration(p,kind,hours));controls.append(b)};
+      if(rank>=1){add("Warn","warn");add("Chat history","chat")}
+      if(rank>=2){add("Mute 24h","mute");add("Unmute","unmute");add("Ban 24h","temp_ban",24)}
+      if(rank>=3){add("Ban 30 days","long_ban",720);add("Unban","unban");add("Coin history","transactions")}
+      row.append(heading,restriction,controls);list.append(row);
+    }
+    filterPaidModeration();
+    const reportData=await arcadeServer("admin_reports"),rows=Array.isArray(reportData.reports)?reportData.reports:[];
+    reports.innerHTML="";
+    if(!rows.length)reports.textContent="No player reports yet.";
+    for(const r of rows){
+      const card=document.createElement("div");card.className="card col";
+      const head=document.createElement("p");head.textContent=r.category.toUpperCase()+" · "+r.reporter_name+" reported "+r.target_name+" · "+r.status.toUpperCase();
+      const body=document.createElement("p");body.textContent=r.details;
+      const date=document.createElement("small");date.className="mu";date.textContent=new Date(r.created_at).toLocaleString();
+      card.append(head,body,date);
+      if(rank>=2&&r.status!=="resolved"&&r.status!=="dismissed"){
+        const buttons=document.createElement("div");buttons.className="row";
+        for(const [label,value] of [["Review","reviewing"],["Resolve","resolved"],["Dismiss","dismissed"]]){
+          const b=document.createElement("button");b.textContent=label;
+          b.addEventListener("click",async()=>{b.disabled=true;try{await arcadeServer("admin_report_update",{report_id:r.id,status:value});await adminPaid()}catch(e){hint(e.message||"Report update failed");b.disabled=false}});
+          buttons.append(b);
+        }card.append(buttons);
+      }reports.append(card);
+    }
+    if(rank>=3){
+      const d=await arcadeServer("admin_moderation_stats"),s=document.createElement("div");s.className="card";
+      s.textContent="SERVER OVERVIEW · "+d.players+" players · "+d.online+" recently online · "+d.open_reports+" open reports · "+d.active_bans+" active bans";stats.append(s);
+    }
+  }catch(e){status.textContent=e.message||"Could not load moderation tools."}
+}
+function filterPaidModeration(){
+ const q=($("admPaidSearch")?.value||"").trim().toLowerCase();
+ $("admPaidPlayers")?.querySelectorAll("[data-search]").forEach(row=>row.hidden=!row.dataset.search.includes(q));
+}
+async function runPaidModeration(player,kind,hours=0){
+ if(kind==="chat"){
+  try{
+   const d=await arcadeServer("admin_moderation_chat",{target_user_id:player.user_id}),messages=Array.isArray(d.messages)?d.messages:[];
+   const nl=String.fromCharCode(10),lines=messages.map(m=>new Date(m.created_at).toLocaleString()+" · "+(m.sender_id===player.user_id?"PLAYER":"OTHER")+": "+m.content.slice(0,300)+" · ID "+m.id).join(nl+nl);
+   if(!lines){hint("No chat history found.");return}
+   const chosen=prompt("Recent chat history for "+player.username+nl+nl+lines+nl+nl+"Paste a message ID to remove it, or leave blank:");
+   if(chosen&&/^[0-9a-f-]{36}$/i.test(chosen)){
+    const reason=prompt("Reason for removing this message (3–500 characters):")||"";
+    await arcadeServer("admin_moderation_action",{target_user_id:player.user_id,moderation_action:"delete_message",message_id:chosen,reason});
+    hint("Message removed.");await adminPaid();
+   }
+  }catch(e){hint(e.message||"Could not load chat history")}return;
+ }
+ if(kind==="transactions"){
+  try{const d=await arcadeServer("admin_moderation_transactions",{target_user_id:player.user_id});
+   const lines=(d.transactions||[]).map(t=>new Date(t.created_at).toLocaleString()+" · "+Number(t.amount).toLocaleString()+" · "+t.reason).join(String.fromCharCode(10));
+   alert(lines||"No coin transactions found.");
+  }catch(e){hint(e.message||"Could not load transactions")}return;
+ }
+ const reason=prompt("Reason for "+kind.replace("_"," ")+" on "+player.username+" (3–500 characters):");
+ if(reason===null)return;
+ try{await arcadeServer("admin_moderation_action",{target_user_id:player.user_id,moderation_action:kind,duration_hours:hours,reason});hint("Moderation action completed for "+player.username+".");await adminPaid()}
+ catch(e){hint(e.message||"Moderation action failed.")}
+}
+
 function filterAdminPlayers(){
   const query=($("admSearch")?.value||"").trim().toLowerCase();
   $("admList")?.querySelectorAll("[data-search]").forEach(row=>{row.hidden=!row.dataset.search.includes(query);});
