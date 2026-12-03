@@ -526,7 +526,7 @@ input::placeholder,textarea::placeholder{color:#91a7c9}
 <div id="qBox" class="card col" hidden style="margin-top:16px"><h2 id="qT"></h2><div id="qA" class="col"></div><p id="qR" style="text-align:center"></p></div>
 <br><button class="sec" onclick="show('menu')">← Back</button></section>
 
-<section id="s_newgames" class="scr page"><div class="row" style="justify-content:flex-start;margin-bottom:12px"><button class="sec" onclick="show(\u0022menu\u0022)">⌂ Back to Arcade Home</button></div><div class="card" style="padding:8px"><iframe id="newGamesFrame" title="Blitzed Arcade standalone game" src="new-games.html" loading="lazy" onload="this.dataset.ready=\u00221\u0022;if(window.__pendingNewGame!==undefined)this.contentWindow.postMessage({type:\u0022blitzed-launch-newgame\u0022,index:window.__pendingNewGame},location.origin)" style="display:block;width:100%;height:min(900px,90vh);border:0;border-radius:12px;background:#050a18"></iframe></div></section>
+<section id="s_newgames" class="scr page"><div class="row" style="justify-content:flex-start;margin-bottom:12px"><button class="sec" onclick="show(\u0022menu\u0022)">⌂ Back to Arcade Home</button></div><div class="card" style="padding:8px"><iframe id="newGamesFrame" title="Blitzed Arcade standalone game" src="new-games.html" loading="lazy" onload="this.dataset.ready=\u00221\u0022;syncNewWorldWallet();if(window.__pendingNewGame!==undefined)this.contentWindow.postMessage({type:\u0022blitzed-launch-newgame\u0022,index:window.__pendingNewGame},location.origin)" style="display:block;width:100%;height:min(900px,90vh);border:0;border-radius:12px;background:#050a18"></iframe></div></section>
 <section id="s_meteor" class="scr page"><div class="row" style="justify-content:flex-start;margin-bottom:12px"><button class="sec" onclick="show(\u0022mini\u0022)">← Back to Minigames</button><button class="sec" onclick="show(\u0022menu\u0022)">⌂ Arcade Home</button></div><div class="hero"><h1 style="font-size:40px">☄️ METEOR MAYHEM</h1><p>Dodge meteors. Collect crystals. Save the galaxy!</p></div><div class="card" style="padding:8px"><iframe title="Meteor Mayhem minigame" src="meteor-mayhem.html" loading="lazy" style="display:block;width:100%;height:min(760px,78vh);min-height:560px;border:0;border-radius:12px;background:#080d20"></iframe></div></section>
 <section id="s_boss" class="scr page"><div class="hero boss-hero"><h1 style="font-size:44px">👹 ARCADE BOSS LEAGUE</h1><p>Every game has its own themed boss encounter. Beat bosses in order, earn coins and keys, and unlock the next challenge. 2 attempts per boss per day.</p></div>
 <div class="grid" id="bossGrid"></div><br><button class="sec" onclick="show('menu')">← Back</button></section>
@@ -1699,7 +1699,61 @@ function mark(k){if(!me)return;activeRewardSource=k==="srace"?"race":k==="void"?
 const HUBG=[["space","🚀","Space Dodger",()=>start()],["boss","👹","Boss Mode",()=>show("boss")],["modes","🎮","Modes",()=>show("modes")],["nitro","🏁","Nitro Run",()=>nStart()],["dig","⛏️","Dig to the Core",()=>show("dig")],["block","🧱","Block Craft",()=>bStart()],["tsunami","🌊","Escape the Tsunami",()=>show("tsu")],["mini","🧠","Minigames",()=>show("mini")],["farm","🌾","Sunny Farm",()=>show("farm")],["fish","🎣","Lucky Fishing",()=>show("fish")],["pen","⚽","Penalty Kings",()=>show("pen")],["srace","🏁","Space Race",()=>show("srace")],["signal","🧠","Signal Match",()=>voidStart("signal")],["timing","⏱️","Hyper Timing",()=>voidStart("timing")],["void","🌌","Void Runner",()=>voidStart()],["meteor","☄️","Meteor Mayhem",()=>show("meteor")],["new0","🏎️","Cyber City Driver",()=>showNewGame(0)],["new1","🦖","Dino Survival",()=>showNewGame(1)],["new2","🤖","Mech Wars",()=>showNewGame(2)],["new3","⚽","Football Manager 3D",()=>showNewGame(3)],["new4","🚀","Galaxy Explorer",()=>showNewGame(4)],["new5","🎡","Theme Park Tycoon",()=>showNewGame(5)],["new6","🛡️","Last Stand",()=>showNewGame(6)],["new7","🏃","Rooftop Rush",()=>showNewGame(7)],["new8","✈️","Flight Simulator",()=>showNewGame(8)],["new9","🚔","Police Pursuit",()=>showNewGame(9)],["new10","🗡️","Dungeon Legends",()=>showNewGame(10)],["new11","🛒","Supermarket Tycoon",()=>showNewGame(11)]];
 let hubFavoritesOnly=false;
 const HUBCAT={space:"action",boss:"action",modes:"action",nitro:"racing",dig:"building",block:"building",tsunami:"action",mini:"puzzle",farm:"casual",fish:"casual",pen:"racing",srace:"racing",signal:"puzzle",timing:"puzzle",void:"action",new0:"racing",new1:"action",new2:"action",new3:"racing",new4:"action",new5:"casual",new6:"action",new7:"action",new8:"action",new9:"action",new10:"action",new11:"casual"};
-function showNewGame(i){window.__pendingNewGame=i;show("newgames");const f=$("newGamesFrame");if(f&&f.dataset.ready==="1")f.contentWindow.postMessage({type:"blitzed-launch-newgame",index:i},location.origin)}
+function newWorldWalletMessage(){
+  return {type:"newWorldWallet",balance:Number(me?.coins||0),online:!!cloudUserId,name:me?.name||"Guest"};
+}
+function syncNewWorldWallet(){
+  const f=$("newGamesFrame");
+  if(f&&f.dataset.ready==="1")f.contentWindow.postMessage(newWorldWalletMessage(),location.origin);
+}
+function showNewGame(i){
+  need();
+  window.__pendingNewGame=i;
+  show("newgames");
+  const f=$("newGamesFrame");
+  if(f&&f.dataset.ready==="1"){
+    f.contentWindow.postMessage({type:"blitzed-launch-newgame",index:i},location.origin);
+    f.contentWindow.postMessage(newWorldWalletMessage(),location.origin);
+  }
+}
+async function handleNewWorldStart(e){
+  const f=$("newGamesFrame"),d=e.data||{};
+  if(!f||e.source!==f.contentWindow||!Number.isInteger(d.index)||d.index<0||d.index>11)return;
+  const run={index:d.index,sessionPromise:null,completed:false};
+  window.__newWorldRun=run;
+  if(!cloudUserId){run.sessionPromise=Promise.resolve(null);return;}
+  run.sessionPromise=arcadeServer("score_start",{game_id:"new_world_"+d.index})
+    .then(data=>data?.session_id||null)
+    .catch(err=>{console.warn("New-world score session unavailable",err);return null});
+}
+async function handleNewWorldFinish(e){
+  const f=$("newGamesFrame"),d=e.data||{},run=window.__newWorldRun;
+  if(!f||e.source!==f.contentWindow||!run||run.completed||d.index!==run.index||
+    !Number.isSafeInteger(d.score)||d.score<0||d.score>10000000)return;
+  run.completed=true;
+  if(cloudUserId){
+    const sessionId=await run.sessionPromise;
+    if(!sessionId){
+      f.contentWindow.postMessage({type:"newWorldReward",coins:0,balance:Number(me?.coins||0),message:"No server reward session was available for this run."},location.origin);
+      return;
+    }
+    try{
+      const result=await arcadeServer("new_world_score_submit",{session_id:sessionId,score:d.score});
+      serverWalletBalance=Number(result.balance||0);
+      if(me)me.coins=serverWalletBalance;
+      ui();persist();syncNewWorldWallet();
+      f.contentWindow.postMessage({type:"newWorldReward",coins:Number(result.coins_earned||0),balance:serverWalletBalance,message:"Score verified by the arcade server."},location.origin);
+    }catch(err){
+      console.warn("New-world reward was not confirmed",err);
+      f.contentWindow.postMessage({type:"newWorldReward",coins:0,balance:Number(me?.coins||0),message:err.message||"The score could not be verified. No coins were added."},location.origin);
+    }
+    return;
+  }
+  const reward=Math.min(100,Math.floor(d.score/5));
+  awardCoins(reward);
+  ui();persist();syncNewWorldWallet();
+  f.contentWindow.postMessage({type:"newWorldReward",coins:reward,balance:Number(me?.coins||0),message:"Local profile reward. Sign in to sync coins across devices."},location.origin);
+}
 function toggleFavOnly(){hubFavoritesOnly=!hubFavoritesOnly;const b=$("hubFavOnly");b.textContent="☆ Favorites only: "+(hubFavoritesOnly?"ON":"OFF");b.setAttribute("aria-pressed",String(hubFavoritesOnly));hub()}
 function hub(){const m=me||def("Guest",""),H=$("hub"),wg=m.wg&&m.wg.w===wk()?m.wg.g:{};H.innerHTML="";
 const pr={space:"Best "+m.best,boss:(m.bd||[]).length+" / 4 bosses",modes:"Purist · Hardcore · Attack",nitro:Object.values((m.nitro&&m.nitro.ev)||{}).filter(v=>v>=2).length+" / 8 events won",dig:fmt((m.dig&&m.dig.max)||0)+" m deep",block:PICK[(m.bc&&m.bc.tool)||0][0],tsunami:(m.bt?m.bt.own.reduce((a,b)=>a+b,0):0)+" brainrots",mini:"5 rounds of each, daily",farm:(m.farm?m.farm.plots.filter(p=>p).length:0)+" crops growing",fish:(m.fish?Object.keys(m.fish.caught).length:0)+" / "+FISH.length+" species",pen:(m.pk?m.pk.goals:0)+" goals",srace:(m.srw||0)+" race wins",signal:"MEMORY · REPEAT THE PATTERN",timing:"REACTION · HIT THE TARGET ZONE",void:"NEON SPACE SHOOTER · BOSSES · UPGRADES",new0:"NEON STREET RACING",new1:"ISLAND SURVIVAL",new2:"MECH COMBAT",new3:"PENALTY CHALLENGE",new4:"SPACE EXPLORATION",new5:"PARK BUILDER",new6:"BASE DEFENCE",new7:"ROOFTOP PARKOUR",new8:"SKY FLIGHT",new9:"CITY PURSUIT",new10:"DUNGEON ADVENTURE",new11:"STORE TYCOON"};
@@ -2230,7 +2284,12 @@ if(!db.set.seen){db.set.seen=1;save()}
   window.addEventListener("gamepaddisconnected",()=>releaseAll([window]));
   if(!raf)raf=requestAnimationFrame(loop);
 })();
-window.addEventListener("message",e=>{if(e.origin===location.origin&&e.data&&e.data.newGamesExit)show("menu")});
+window.addEventListener("message",e=>{
+  if(e.origin!==location.origin)return;
+  if(e.data&&e.data.newGamesExit&&e.source===$("newGamesFrame")?.contentWindow){show("menu");return}
+  if(e.data?.type==="newWorldStarted"){handleNewWorldStart(e);return}
+  if(e.data?.type==="newWorldFinished"){handleNewWorldFinish(e)}
+});
 </script>
 <!-- END PS5 DUALSENSE SUPPORT -->
  
