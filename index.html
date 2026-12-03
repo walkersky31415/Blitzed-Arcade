@@ -871,11 +871,24 @@ for(const[n,p]of Object.entries(o)){const own=list.includes(n),on=(me[sel]||f)==
 d.className="card item";d.innerHTML=`<b>${ic} ${n}</b><span class="gold">${own?(on?"Equipped":"Owned"):p===Infinity?"Earn it in the game":"🪙 "+p}</span>`;
 b.textContent=own?(on?"Selected":"Select"):"Buy";b.disabled=on||(!own&&me.coins<p);
 b.onclick=()=>{if(!own){if(p===Infinity||!spendCoins(p,"cosmetic_"+sel+"_"+n.toLowerCase().replace(/[^a-z0-9]+/g,"_").slice(0,40),"Cosmetic "+n,()=>{list.push(n);me[sel]=n;done()}))return;return}me[sel]=n;done()};d.appendChild(b);G.appendChild(d)}}
-function prestigeCard(){const G=$("shopGrid"),d=document.createElement("div"),b=document.createElement("button"),ok=BASE.every(k=>me.skins.includes(k))&&Object.keys(UP).every(k=>lv(k)>=5);
-d.className="card item";d.innerHTML=`<b>⭐ Prestige (${me.stars||0})</b><span class="mu">Own all 6 starter skins and take every upgrade to level 5. Reset coins, starter skins and upgrades for a permanent star: +5% coins and +2% score each.</span>`;
-b.textContent=cloudUserId?"Prestige unavailable for shared accounts":ok?"Prestige now":"Requirements not met";b.disabled=!ok||!!me.admin||!!cloudUserId;
-b.onclick=()=>{me.stars=(me.stars||0)+1;me.coins=100;me.up={};me.skins=me.skins.filter(k=>!BASE.includes(k)||k==="NOVA");if(!me.skins.includes(me.skin))me.skin="NOVA";done()};
-d.appendChild(b);G.appendChild(d)}
+function prestigeCard(){
+ const G=$("shopGrid"),d=document.createElement("div"),b=document.createElement("button"),ok=BASE.every(k=>me.skins.includes(k))&&Object.keys(UP).every(k=>lv(k)>=5),cloudReady=!cloudUserId||me.coins>=100;
+ d.className="card item";
+ d.innerHTML=`<b>⭐ Prestige (${me.stars||0})</b><span class="mu">Own all 6 starter skins and take every upgrade to level 5. Reset coins to 100, starter skins and upgrades for a permanent star: +5% coins and +2% score each.</span>`;
+ b.textContent=cloudUserId&&!cloudReady?"Need at least 100 coins":ok?"Prestige now":"Requirements not met";
+ b.disabled=!ok||!!me.admin||!cloudReady||walletSpendBusy;
+ b.onclick=async()=>{
+  if(!ok||me.admin||!cloudReady||walletSpendBusy)return;
+  const applyPrestige=()=>{me.stars=(me.stars||0)+1;me.coins=100;me.up={};me.skins=me.skins.filter(k=>!BASE.includes(k)||k==="NOVA");if(!me.skins.includes(me.skin))me.skin="NOVA";done()};
+  if(cloudUserId){
+   walletSpendBusy=true;b.disabled=true;b.textContent="Resetting wallet…";
+   try{const result=await arcadeServer("wallet_prestige_reset",{request_id:crypto.randomUUID()});serverWalletBalance=Number(result.balance||100);me.coins=serverWalletBalance;applyPrestige()}
+   catch(err){hint(err.message||"Prestige reset failed. Your shared wallet was not changed.")}
+   finally{walletSpendBusy=false}
+  }else applyPrestige();
+ };
+ d.appendChild(b);G.appendChild(d)
+}
 const AC={"FIRST FLIGHT":["Complete a run",m=>m.runs>=1],"COIN COLLECTOR":["Hold 1,000 coins",m=>m.coins>=1000],"SKIN COLLECTOR":["Own 3 skins",m=>m.skins.length>=3],"UPGRADE MASTER":["Buy 5 upgrade levels",m=>sum(m.up)>=5],"HIGH SCORER":["Score 2,000 in one run",m=>m.best>=2000],"RICH PILOT":["Hold 10,000 coins",m=>m.coins>=1e4,500],"BOSS HUNTER":["Defeat Boss I",m=>(m.bd||[]).includes(0),500],"BOSS MASTER":["Defeat Boss II",m=>(m.bd||[]).includes(1),1500],"BOSS SLAYER":["Defeat Boss III",m=>(m.bd||[]).includes(2),5000],"ASCENDED":["Prestige once",m=>(m.stars||0)>=1,1000],"STAR COMMANDER":["Reach 3 prestige stars",m=>(m.stars||0)>=3,3000],"UNTOUCHABLE":["Beat a boss without being hit",m=>m.fl&&m.fl.ut,3000],"PURE SKILL":["Go 60 seconds without boosting",m=>m.fl&&m.fl.nb,800],"QUIZ WHIZ":["Answer 50 quiz questions correctly",m=>(m.qzT||0)>=50,600],"DEEP DIVER":["Dig 10,000 m in Dig to the Core",m=>m.dig&&m.dig.max>=1e4,500],"CORE REACHED":["Reach the Earth's core",m=>m.dig&&m.dig.coreDone,5000],"FIRST WIN":["Win a race in Nitro Run",m=>m.nitro&&Object.values(m.nitro.ev||{}).some(v=>v>=2),500],"GARAGE KING":["Own 3 cars in Nitro Run",m=>m.nitro&&Object.keys(m.nitro.own||{}).length>=3,1500],"LEGEND CUP":["Podium the Legend Final in Nitro Run",m=>m.nitro&&(m.nitro.ev||{})[7]>=1,5000],"TREASURE HUNTER":["Find all 8 rare ores while digging",m=>m.dig&&m.dig.col&&m.dig.col.length>=8,3000],"BOSS EMPEROR":["Defeat Boss IV",m=>(m.bd||[]).includes(3),10000],"SHARPSHOOTER":["Score 5 out of 5 in Penalty Kings",m=>m.pk&&m.pk.best>=5,1000],"PENALTY KING":["Score 50 goals in Penalty Kings",m=>m.pk&&m.pk.goals>=50,2000],"INFINITY BEGINS":["Buy 10 ∞ upgrade levels across the games",m=>sum(m.inf||{})>=10,5000],"TO INFINITY":["Buy 100 ∞ upgrade levels",m=>sum(m.inf||{})>=100,50000],"SPACE RACER":["Win a Space Race",m=>(m.srw||0)>=1,800]};
 const def=(name,h)=>({name,h,coins:100,skins:["NOVA"],skin:"NOVA",up:{},ach:[],runs:0,best:0,total:0,level:1});
 const soft=l=>l<=10?l:10+Math.sqrt(l-10)*2.5,rawl=n=>me.up[n]||0,lv=n=>soft(rawl(n));
