@@ -438,7 +438,7 @@ input::placeholder,textarea::placeholder{color:#91a7c9}
 @media(max-width:620px){.hero{border-radius:18px!important}.card.item{min-height:125px;padding:15px!important}#hub .card{min-height:135px}#s_splash .splash-shell:before{width:105vw}#s_splash .splash-game-line{padding:10px 12px}#s_splash .splash-title{letter-spacing:1px}}
 @media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}#s_splash .splash-shell:before{animation:none!important}#hub .card,#s_splash .splash-stats span{transition:none!important}}
 </style>
-<style id="wallet-ledger-polish">.wallet-hero{text-align:center;background:radial-gradient(ellipse at 50% 0%,#f6c84b25,transparent 55%),linear-gradient(145deg,#172c4b,#090f20)!important}.wallet-kicker{font-size:11px;font-weight:900;letter-spacing:3px;color:#9deaff}.wallet-balance{display:flex;flex-direction:column;align-items:center;gap:3px;padding:20px;margin:20px auto;max-width:360px;border:1px solid #ffd97855;border-radius:20px;background:linear-gradient(145deg,#382d1c66,#0b1426);box-shadow:inset 0 1px #ffffff18,0 18px 42px #0005}.wallet-balance span,.wallet-balance small{font-size:11px;letter-spacing:2px;color:#c5d4e8}.wallet-balance b{font-size:clamp(38px,8vw,64px);line-height:1.15;color:#ffe18b;text-shadow:0 0 24px #ffc94a55;font-variant-numeric:tabular-nums}.wallet-ledger{display:flex;flex-direction:column;gap:8px}.wallet-row{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 14px;border:1px solid #6da9db35;border-radius:12px;background:linear-gradient(110deg,#10223d,#081426)}.wallet-row b{display:block;font-size:14px}.wallet-row small{display:block;margin-top:4px;color:#a9bed9;font-size:11px}.wallet-row strong{font-size:17px;font-variant-numeric:tabular-nums;white-space:nowrap}.wallet-plus{color:#75efb1}.wallet-minus{color:#ff9aa9}.wallet-empty{padding:18px;text-align:center;color:#b8cce2;border:1px dashed #6da9db55;border-radius:12px}</style><script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<style id="wallet-ledger-polish">.wallet-hero{text-align:center;background:radial-gradient(ellipse at 50% 0%,#f6c84b25,transparent 55%),linear-gradient(145deg,#172c4b,#090f20)!important}.wallet-kicker{font-size:11px;font-weight:900;letter-spacing:3px;color:#9deaff}.wallet-balance{display:flex;flex-direction:column;align-items:center;gap:3px;padding:20px;margin:20px auto;max-width:360px;border:1px solid #ffd97855;border-radius:20px;background:linear-gradient(145deg,#382d1c66,#0b1426);box-shadow:inset 0 1px #ffffff18,0 18px 42px #0005}.wallet-balance span,.wallet-balance small{font-size:11px;letter-spacing:2px;color:#c5d4e8}.wallet-balance b{font-size:clamp(38px,8vw,64px);line-height:1.15;color:#ffe18b;text-shadow:0 0 24px #ffc94a55;font-variant-numeric:tabular-nums}.wallet-ledger{display:flex;flex-direction:column;gap:8px}.wallet-row{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 14px;border:1px solid #6da9db35;border-radius:12px;background:linear-gradient(110deg,#10223d,#081426)}.wallet-row b{display:block;font-size:14px}.wallet-row small{display:block;margin-top:4px;color:#a9bed9;font-size:11px}.wallet-row strong{font-size:17px;font-variant-numeric:tabular-nums;white-space:nowrap}.wallet-pill{padding:7px 11px;border:1px solid #ffd97855;border-radius:999px;background:linear-gradient(135deg,#47351a,#152039);color:#ffe18b;font-weight:900;white-space:nowrap}.wallet-plus{color:#75efb1}.wallet-minus{color:#ff9aa9}.wallet-empty{padding:18px;text-align:center;color:#b8cce2;border:1px dashed #6da9db55;border-radius:12px}</style><script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 </head><body>
 
 <section id="s_splash" class="scr" aria-label="Welcome to Blitzed Arcade">
@@ -918,7 +918,7 @@ if(id==="set"){$("sfx").value=db.set.sfx;$("mus").value=db.set.mus;$("tilt").che
 if($("hc"))$("hc").checked=!!db.set.hc;if($("lt"))$("lt").checked=!!db.set.lt;applyAccessibility();
 ui()}
 function ui(){if($("s_menu").classList.contains("on"))hub();
-$("acct").innerHTML=me?`<span>${me.admin?"🛡️ ":""}${me.stars?"⭐"+me.stars+" ":""}${esc(me.name)} <small class="mu">${esc(me.title||"Rookie")}</small>${me.guest?" (guest, not saved)":me.admin?" (not saved)":""}</span><span class="gold">🪙 ${me.coins>=1e9?fmt(me.coins):me.coins}</span>`:`<span class="mu">Not logged in</span>`;
+$("acct").innerHTML=me?`<span>${me.admin?"🛡️ ":""}${me.stars?"⭐"+me.stars+" ":""}${esc(me.name)} <small class="mu">${esc(me.title||"Rookie")}</small>${me.guest?" (guest, not saved)":me.admin?" (not saved)":""}</span><button type="button" class="wallet-pill" onclick="show(\u0022wallet\u0022)" title="Open shared arcade wallet">🪙 ${me.coins>=1e9?fmt(me.coins):me.coins}</button>`:`<span class="mu">Not logged in</span>`;
 const m=me||{coins:0,level:1,best:0,total:0};
 $("sc").textContent=m.coins>=1e9?fmt(m.coins):m.coins;$("sl").textContent=m.level;$("sb").textContent=m.best;$("st").textContent=m.total;$("sd").textContent=fmt((m.dig&&m.dig.max)||0)+" m";
 $("bIn").hidden=!!(me&&!me.guest);$("bOut").hidden=!(me&&!me.guest);$("bAdm").hidden=!(me&&me.admin)}
@@ -951,28 +951,34 @@ async function flushCloudRewards(){
   cloudRewardTimer=null;
   if(cloudRewardBusy||!cloudUserId||!me)return;
   cloudRewardBusy=true;
-  const batch=[...cloudRewardQueue.entries()];
+  const userAtStart=cloudUserId,batch=[...cloudRewardQueue.entries()];
   cloudRewardQueue.clear();
+  let retryNeeded=false;
   for(const [source,queuedAmount] of batch){
     let remaining=queuedAmount;
-    while(remaining>0&&cloudUserId&&me){
-      const amount=Math.min(100000,remaining);
+    while(remaining>0&&cloudUserId===userAtStart&&me){
+      const amount=Math.min(100000,remaining),request={source,amount,request_id:crypto.randomUUID()};
       try{
-        const result=await arcadeServer("wallet_reward",{source,amount,request_id:crypto.randomUUID()});
+        let result;
+        try{result=await arcadeServer("wallet_reward",request)}
+        catch(firstError){result=await arcadeServer("wallet_reward",request)}
+        if(cloudUserId!==userAtStart)break;
         serverWalletBalance=Number(result.balance||0);
         me.coins=serverWalletBalance;
         remaining-=Number(result.coins_awarded||0);
         if(!result.coins_awarded||result.coins_awarded<amount)break;
       }catch(err){
         console.warn("Server wallet reward was not confirmed",source,err);
-        if(typeof hint==="function")hint("A coin reward could not be confirmed by the server. Please check your wallet.");
+        if(cloudUserId===userAtStart&&remaining>0)cloudRewardQueue.set(source,(cloudRewardQueue.get(source)||0)+remaining);
+        retryNeeded=true;
+        if(typeof hint==="function")hint("A coin reward could not be confirmed yet. It will retry; refresh Wallet to check the balance.");
         break;
       }
     }
   }
-  if(cloudUserId&&me){ui();persist();if($("s_wallet")?.classList.contains("on"))walletUI();if(typeof syncNewWorldWallet==="function")syncNewWorldWallet()}
+  if(cloudUserId===userAtStart&&me){ui();persist();if($("s_wallet")?.classList.contains("on"))walletUI();if(typeof syncNewWorldWallet==="function")syncNewWorldWallet()}
   cloudRewardBusy=false;
-  if(cloudRewardQueue.size&&!cloudRewardTimer)cloudRewardTimer=setTimeout(flushCloudRewards,350);
+  if(cloudRewardQueue.size&&!cloudRewardTimer)cloudRewardTimer=setTimeout(flushCloudRewards,retryNeeded?5000:350);
 }
 
 async function loadCloudProfile(user){
