@@ -513,12 +513,12 @@ input::placeholder,textarea::placeholder{color:#91a7c9}
 <div class="grid" id="achGrid"></div><br><button class="sec" onclick="show('menu')">← Back</button></section>
 
 <section id="s_admin" class="scr page"><div class="hero"><h1 style="font-size:44px">🛡️ SERVER ADMIN</h1><p id="admIntro">Owner-only coin management and tier-based player moderation.</p></div>
-<div class="card col" id="admOwnerTools"><p class="mu">Owner-only coin changes are recorded in the private server audit log. Each adjustment is limited to 1,000,000 coins. Removals cannot make a balance negative.</p><input id="admSearch" type="search" placeholder="Search player names…" aria-label="Search player names" oninput="filterAdminPlayers()"><p id="admStatus" class="mu">Loading server player list…</p><div id="admList" class="col"></div></div><br><button class="sec" onclick="show('menu')">← Back</button><div id="admPaidPanel" class="card col" hidden>
+<div class="card col" id="admOwnerTools"><p class="mu">Owner-only coin changes are recorded in the private server audit log. Each adjustment is limited to 1,000,000 coins. Removals cannot make a balance negative.</p><input id="admSearch" type="search" placeholder="Search player names…" aria-label="Search player names" oninput="filterAdminPlayers()"><p id="admStatus" class="mu">Loading server player list…</p><div id="admList" class="col"></div><button type="button" class="sec" onclick="loadModerationAudit()">View owner-only moderation audit log</button><pre id="admAuditLog" class="mu" hidden style="white-space:pre-wrap;overflow-wrap:anywhere"></pre></div><div id="admPaidPanel" class="card col" hidden>
 <h2>🛡️ Player Moderation</h2><p id="admPaidStatus" class="mu">Loading player accounts…</p>
 <input id="admPaidSearch" type="search" placeholder="Search players…" aria-label="Search players" oninput="filterPaidModeration()">
 <div id="admPaidPlayers" class="col"></div><hr><h2>📨 Player Reports</h2>
 <p class="mu">Reports are visible to all paid tiers. Pro and Ultimate can update report status.</p>
-<div id="admPaidReports" class="col"></div><div id="admUltimateStats" class="col"></div></div>
+<div id="admPaidReports" class="col"></div><div id="admUltimateStats" class="col"></div></div><br><button class="sec" onclick="show('menu')">← Back</button>
 </section>
 
 <section id="s_mini" class="scr page"><div class="hero"><h1 style="font-size:44px">🧠 MINIGAMES</h1><p>One round at a time for quick coins. 5 rounds of each game per day.</p></div>
@@ -1257,6 +1257,12 @@ async function admin(){
   }catch(err){status.textContent=err.message||"Could not load server players.";list.innerHTML="";}
 }
 
+async function loadModerationAudit(){
+ const box=$("admAuditLog");if(!me?.admin){hint("Only Owner Admin can view the moderation audit log.");return}
+ box.hidden=false;box.textContent="Loading owner-only audit log…";
+ try{const d=await arcadeServer("admin_moderation_audit");box.textContent=(d.entries||[]).map(x=>new Date(x.created_at).toLocaleString()+" · "+x.action_type+" · actor "+x.actor_user_id+" · target "+(x.target_user_id||"—")+" · "+(x.reason||"")).join("\n")||"No moderation actions recorded yet."}
+ catch(e){box.textContent=e.message||"Could not load audit log."}
+}
 async function adminPaid(){
   const status=$("admPaidStatus"),list=$("admPaidPlayers"),reports=$("admPaidReports"),stats=$("admUltimateStats");
   const tier=String(me?.adminTier||"lite"),rank={lite:1,pro:2,ultimate:3}[tier]||0;
@@ -2219,7 +2225,7 @@ if(!db.set.seen){db.set.seen=1;save()}
     <div class="ba-balance" id="ba-balance">🪙 Sign in to view your server balance</div>
     <div class="ba-cards">
       <section class="ba-card">
-        <h3>ADMIN LITE</h3><p>Entry-level player-admin subscription and an Admin Lite profile badge.</p>
+        <h3>ADMIN LITE</h3><p>Player profiles, account stats, warnings, reports and chat history.</p>
         <div class="ba-current" id="ba-lite-current"></div>
         <div class="ba-group"><strong>IN-GAME COINS</strong>
           <div class="ba-price">2,000,000,000 coins · One-time</div><button type="button" data-ba-buy-once="lite">Buy Lite permanently</button>
@@ -2231,7 +2237,7 @@ if(!db.set.seen){db.set.seen=1;save()}
         </div>
       </section>
       <section class="ba-card">
-        <h3>ADMIN PRO</h3><p>Higher player-admin subscription and an upgraded Pro profile badge.</p>
+        <h3>ADMIN PRO</h3><p>Everything in Lite, plus temporary mutes and bans, message removal and report handling.</p>
         <div class="ba-current" id="ba-pro-current"></div>
         <div class="ba-group"><strong>IN-GAME COINS</strong>
           <div class="ba-price">20,000,000,000 coins · One-time</div><button type="button" data-ba-buy-once="pro">Buy Pro permanently</button>
@@ -2243,7 +2249,7 @@ if(!db.set.seen){db.set.seen=1;save()}
         </div>
       </section>
       <section class="ba-card">
-        <h3>ADMIN ULTIMATE</h3><p>Top player-admin subscription and exclusive Ultimate profile styling.</p>
+        <h3>ADMIN ULTIMATE</h3><p>Everything in Pro, plus longer bans, unbans, server statistics and coin transaction history.</p>
         <div class="ba-current" id="ba-ultimate-current"></div>
         <div class="ba-group"><strong>IN-GAME COINS</strong>
           <div class="ba-price">100,000,000,000 coins · One-time</div><button type="button" data-ba-buy-once="ultimate">Buy Ultimate permanently</button>
