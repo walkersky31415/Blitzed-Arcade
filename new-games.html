@@ -194,7 +194,8 @@ function update(dt){
   s.actionCD=Math.max(0,s.actionCD-dt);
   for(const p of s.platforms){p.phase+=.025*dt;p.y=190+Math.sin(p.phase)*18}
   for(const c of s.cells)if(!c.taken&&Math.hypot(c.x-s.x,c.y-s.y)<34){c.taken=true;add(55);s.gates++}
-  for(const p of s.platforms){if(s.dash<=0&&s.x>p.x-16&&s.x<p.x+p.w+16&&s.y>p.y-18&&s.y<p.y+p.h+18)hit()}\n  for(const p of s.pads){const on=Math.hypot(p.x-s.x,p.y-s.y)<p.r;if(on&&!p.on){p.on=true;add(40);s.checkpoint++}}
+  for(const p of s.platforms){if(s.dash<=0&&s.x>p.x-16&&s.x<p.x+p.w+16&&s.y>p.y-18&&s.y<p.y+p.h+18)hit()}
+  for(const p of s.pads){const on=Math.hypot(p.x-s.x,p.y-s.y)<p.r;if(on&&!p.on){p.on=true;add(40);s.checkpoint++}}
   if(s.checkpoint>=3&&s.gates>=3)finish("ARENA CHAMPION");
   if(Math.sin(frame/28)>0.92&&Math.hypot(s.x-450,s.y-260)<65)hit();
   break;
@@ -387,7 +388,8 @@ window.addEventListener("keydown",e=>{
  if(e.key.toLowerCase()==="p"&&running){togglePause();return}
  if(!running&&e.key==="Enter"&&game>=0)begin();
 });
-window.addEventListener("keyup",e=>keys[e.key]=false);\ndocument.addEventListener("visibilitychange",()=>{if(document.hidden&&running&&!paused)togglePause()});
+window.addEventListener("keyup",e=>keys[e.key]=false);
+document.addEventListener("visibilitychange",()=>{if(document.hidden&&running&&!paused)togglePause()});
 document.querySelectorAll("[data-key]").forEach(b=>{
  const k=b.dataset.key;b.addEventListener("pointerdown",e=>{e.preventDefault();keys[k]=true});
  ["pointerup","pointercancel","pointerleave"].forEach(ev=>b.addEventListener(ev,()=>keys[k]=false));
