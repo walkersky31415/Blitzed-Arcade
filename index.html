@@ -438,7 +438,7 @@ input::placeholder,textarea::placeholder{color:#91a7c9}
 @media(max-width:620px){.hero{border-radius:18px!important}.card.item{min-height:125px;padding:15px!important}#hub .card{min-height:135px}#s_splash .splash-shell:before{width:105vw}#s_splash .splash-game-line{padding:10px 12px}#s_splash .splash-title{letter-spacing:1px}}
 @media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}#s_splash .splash-shell:before{animation:none!important}#hub .card,#s_splash .splash-stats span{transition:none!important}}
 </style>
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<style id="wallet-ledger-polish">.wallet-hero{text-align:center;background:radial-gradient(ellipse at 50% 0%,#f6c84b25,transparent 55%),linear-gradient(145deg,#172c4b,#090f20)!important}.wallet-kicker{font-size:11px;font-weight:900;letter-spacing:3px;color:#9deaff}.wallet-balance{display:flex;flex-direction:column;align-items:center;gap:3px;padding:20px;margin:20px auto;max-width:360px;border:1px solid #ffd97855;border-radius:20px;background:linear-gradient(145deg,#382d1c66,#0b1426);box-shadow:inset 0 1px #ffffff18,0 18px 42px #0005}.wallet-balance span,.wallet-balance small{font-size:11px;letter-spacing:2px;color:#c5d4e8}.wallet-balance b{font-size:clamp(38px,8vw,64px);line-height:1.15;color:#ffe18b;text-shadow:0 0 24px #ffc94a55;font-variant-numeric:tabular-nums}.wallet-ledger{display:flex;flex-direction:column;gap:8px}.wallet-row{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 14px;border:1px solid #6da9db35;border-radius:12px;background:linear-gradient(110deg,#10223d,#081426)}.wallet-row b{display:block;font-size:14px}.wallet-row small{display:block;margin-top:4px;color:#a9bed9;font-size:11px}.wallet-row strong{font-size:17px;font-variant-numeric:tabular-nums;white-space:nowrap}.wallet-plus{color:#75efb1}.wallet-minus{color:#ff9aa9}.wallet-empty{padding:18px;text-align:center;color:#b8cce2;border:1px dashed #6da9db55;border-radius:12px}</style><script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 </head><body>
 
 <section id="s_splash" class="scr" aria-label="Welcome to Blitzed Arcade">
@@ -460,6 +460,7 @@ input::placeholder,textarea::placeholder{color:#91a7c9}
 <div class="hero"><h1>BLITZED ARCADE</h1><p>Dodge rocks, grab coins, upgrade your ship. Guests can play instantly.</p>
 <div class="row">
 <button class="sec" onclick="show('shop')">🛒 Shop</button>
+<button class="sec" onclick="show('wallet')">🪙 Wallet</button>
 <button class="sec" onclick="document.getElementById('ba-shop').style.display='block'">⚡ Admin Shop</button>
 <button class="sec" onclick="show('board')">🏆 Leaderboard</button>
 <button class="sec" onclick="show('ach')">🏅 Achievements</button>
@@ -503,6 +504,7 @@ input::placeholder,textarea::placeholder{color:#91a7c9}
 
 <section id="s_shop" class="scr page"><div class="hero"><h1 style="font-size:44px">🛒 SHOP</h1><p id="shopNote"></p></div>
 <div class="grid" id="shopGrid"></div><br><button class="sec" onclick="show('menu')">← Back</button></section>
+<section id="s_wallet" class="scr page"><div class="hero wallet-hero"><div class="wallet-kicker">BLITZED ARCADE · PLAYER FINANCES</div><h1 style="font-size:44px">🪙 ARCADE WALLET</h1><p id="walletNote">Your shared arcade balance and transaction history.</p><div class="wallet-balance"><span>AVAILABLE BALANCE</span><b id="walletBalance">0</b><small>ARCADE COINS</small></div><div class="row"><button id="walletRefresh" onclick="walletUI()">↻ Refresh wallet</button><button class="sec" onclick="show('shop')">Open shop</button></div></div><div class="card col"><div class="row" style="justify-content:space-between"><h2>Recent transactions</h2><span class="mu">Latest 20</span></div><div id="walletTransactions" class="wallet-ledger"></div></div><br><button class="sec" onclick="show('menu')">← Back to Arcade</button></section>
 
 <section id="s_board" class="scr page"><div class="hero"><h1 style="font-size:44px">🏆 LEADERBOARD</h1><p>Space Dodger ranked scores · signed-in runs are checked by the server. Other games will be added after their scoring rules can be validated.</p></div>
 <div class="card"><div class="lb"><b>#</b><b>Pilot</b><b>Best</b><b class="lv">Level</b></div><div id="lbBody"></div></div><br><button class="sec" onclick="show('menu')">← Back</button></section>
@@ -911,7 +913,7 @@ if(id==="login")say("")
 if(["shop","ach","mini","boss","miss","dig","tsu","farm","fish","coll","pen"].includes(id))need();
 document.querySelectorAll(".scr").forEach(s=>s.classList.remove("on"));
 $(["game","bgame","tgame","ngame","vrgame"].includes(id)?id:"s_"+id).classList.add("on");
-if(id==="shop")shop();if(id==="board")board();if(id==="ach")ach();if(id==="admin")admin();if(id==="mini")mini();if(id==="boss")bossScr();if(id==="dig"){mark("dig");digBuild();digUI();hint("Tap or hold the dig button, then sell ore for coins.")}if(id==="tsu")tsuUI();if(id==="farm"){mark("farm");farmUI();seeds();hint("Pick a seed, then tap an empty plot. Crops grow even when you leave.")}if(id==="fish"){mark("fish");fishUI();hint("Press Cast, wait for the bite, then press Reel in fast.")}if(id==="coll")collection();if(id==="srace")$("srStat").textContent="Ready to race?";if(id==="pen"){mark("pen");pkMenu()}if(id==="prof")profile();if(id==="miss")missions();
+if(id==="shop")shop();if(id==="wallet")walletUI();if(id==="board")board();if(id==="ach")ach();if(id==="admin")admin();if(id==="mini")mini();if(id==="boss")bossScr();if(id==="dig"){mark("dig");digBuild();digUI();hint("Tap or hold the dig button, then sell ore for coins.")}if(id==="tsu")tsuUI();if(id==="farm"){mark("farm");farmUI();seeds();hint("Pick a seed, then tap an empty plot. Crops grow even when you leave.")}if(id==="fish"){mark("fish");fishUI();hint("Press Cast, wait for the bite, then press Reel in fast.")}if(id==="coll")collection();if(id==="srace")$("srStat").textContent="Ready to race?";if(id==="pen"){mark("pen");pkMenu()}if(id==="prof")profile();if(id==="miss")missions();
 if(id==="set"){$("sfx").value=db.set.sfx;$("mus").value=db.set.mus;$("tilt").checked=!!db.set.tilt;$("rm").checked=!!db.set.rm;$("cb").checked=!!db.set.cb;$("gfx").value=db.set.gfx}
 if($("hc"))$("hc").checked=!!db.set.hc;if($("lt"))$("lt").checked=!!db.set.lt;applyAccessibility();
 ui()}
@@ -932,6 +934,7 @@ let serverWalletBalance=null;
 let activeRewardSource="arcade";
 const cloudRewardQueue=new Map();
 let cloudRewardTimer=null,cloudRewardBusy=false;
+let walletSpendBusy=false;
 function awardCoins(amount){
   const value=Math.max(0,Math.floor(Number(amount)||0));
   if(!value||!me)return 0;
@@ -987,10 +990,71 @@ async function arcadeServer(action, payload={}){
   return data;
 }
 
+let walletSpendBusy=false;
+function spendCoins(amount,itemId,reason,apply){
+ const cost=Math.floor(Number(amount));
+ if(!me||!Number.isSafeInteger(cost)||cost<1||cost>1000000000000||me.coins<cost)return false;
+ if(cloudUserId){
+  if(walletSpendBusy){hint("Another wallet purchase is still processing. Please wait.");return false}
+  walletSpendBusy=true;
+  arcadeServer("wallet_spend",{amount:cost,item_id:itemId,reason,request_id:crypto.randomUUID()})
+   .then(result=>{
+    if(!cloudUserId||!me)return;
+    serverWalletBalance=Number(result.balance||0);me.coins=serverWalletBalance;
+    if(typeof apply==="function")apply();
+    persist();ui();
+    if($("s_wallet")?.classList.contains("on"))walletUI();
+   })
+   .catch(err=>{hint(err.message||"Purchase failed. No coins were removed.")})
+   .finally(()=>{walletSpendBusy=false});
+  return true;
+ }
+ me.coins-=cost;
+ if(typeof apply==="function")apply();
+ persist();ui();
+ return true;
+}
+
 async function loadServerWallet(){
   const data=await arcadeServer("wallet");
   return Number(data?.wallet?.balance||0);
 }
+
+async function walletUI(){
+ const balance=$("walletBalance"),note=$("walletNote"),list=$("walletTransactions"),refresh=$("walletRefresh");
+ if(!balance||!note||!list)return;
+ balance.textContent=fmt(me?.coins||0);
+ if(!cloudUserId){
+  note.textContent=me?"This is a local-only wallet for this browser profile. Sign in to use a shared balance and server transaction history.":"Sign in to create or view your shared arcade wallet.";
+  list.innerHTML='<div class="wallet-empty">No cloud transaction history is available in guest mode. Your guest coins stay on this device.</div>';
+  return;
+ }
+ note.textContent="Loading your shared server wallet…";list.innerHTML='<div class="wallet-empty">Fetching the latest balance and transactions…</div>';
+ if(refresh)refresh.disabled=true;
+ try{
+  const data=await arcadeServer("wallet");
+  if(!cloudUserId)return;
+  serverWalletBalance=Number(data?.wallet?.balance||0);
+  if(me)me.coins=serverWalletBalance;
+  balance.textContent=fmt(serverWalletBalance);
+  note.textContent="Shared server wallet · purchases and rewards are recorded here.";
+  const rows=Array.isArray(data?.transactions)?data.transactions:[];
+  list.innerHTML="";
+  if(!rows.length){list.innerHTML='<div class="wallet-empty">No transactions yet. Play a game or visit the shop to get started.</div>';return}
+  for(const tx of rows){
+   const row=document.createElement("div");row.className="wallet-row";
+   const detail=document.createElement("div"),title=document.createElement("b"),date=document.createElement("small"),amount=document.createElement("strong");
+   title.textContent=String(tx.reason||"Wallet transaction");
+   date.textContent=tx.created_at?new Date(tx.created_at).toLocaleString():"Date unavailable";
+   const value=Number(tx.amount||0);amount.textContent=(value>0?"+":"")+fmt(value)+" coins";amount.className=value>0?"wallet-plus":"wallet-minus";
+   detail.append(title,date);row.append(detail,amount);list.append(row);
+  }
+ }catch(err){
+  note.textContent="Could not refresh the shared wallet. Your last displayed balance is unchanged.";
+  list.innerHTML='<div class="wallet-empty">'+esc(err.message||"Wallet request failed")+'</div>';
+ }finally{if(refresh)refresh.disabled=false}
+}
+
 
 async function loadServerInventory(){
   const data=await arcadeServer("inventory");
