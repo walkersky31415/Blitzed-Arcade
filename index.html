@@ -701,27 +701,28 @@ async function bossEnd(win){
 const B=g.B,bi=g.bi,m=mg(),RW=Math.floor(B.rw*infm("boss"));playing=false;me.runs++;runStats();let note="";
 if(win){
   const firstWin=!m.bw[bi];
-  if(firstWin){
-    if(cloudUserId){
-      try{
-        const session=await g.bossScoreSessionPromise;
-        if(!session?.session_id)throw new Error("Could not start a secure boss reward session");
-        const result=await arcadeServer("score_submit",{session_id:session.session_id,score:Math.floor(g.score)});
-        serverWalletBalance=Number(result.balance||0);me.coins=serverWalletBalance;
-        m.bw[bi]=1;giveKey(2);
-        note=`<br>Reward <b class="gold">+${Number(result.coins_earned||0).toLocaleString()}</b> coins`;
-      }catch(err){
-        console.warn("Boss reward was not confirmed",err);
-        note="<br><b>⚠️ Coin reward could not be confirmed by the server.</b> You can retry this boss.";
+  if(cloudUserId){
+    try{
+      const session=await g.bossScoreSessionPromise;
+      if(!session?.session_id)throw new Error("Could not start a secure boss reward session");
+      const result=await arcadeServer("score_submit",{session_id:session.session_id,score:Math.floor(g.score)});
+      serverWalletBalance=Number(result.balance||0);me.coins=serverWalletBalance;
+      if(firstWin){m.bw[bi]=1;giveKey(2)}
+      note=`<br>Reward <b class="gold">+${Number(result.coins_earned||0).toLocaleString()}</b> coins`;
+    }catch(err){
+      console.warn("Boss reward was not confirmed",err);
+      if(String(err.message||err).includes("already been claimed today")){
+        m.bw[bi]=1;
+        note="<br>Today's server boss reward has already been claimed.";
+      }else{
+        note="<br><b>⚠️ Coin reward could not be confirmed by the server.</b> Try the boss again.";
       }
-    }else{
-      m.bw[bi]=1;awardCoins(RW);giveKey(2);
-      note=`<br>Reward <b class="gold">+${RW.toLocaleString()}</b> coins`;
     }
-  }else if(me.bpass&&!cloudUserId){
+  }else if(firstWin){
+    m.bw[bi]=1;awardCoins(RW);giveKey(2);
+    note=`<br>Reward <b class="gold">+${RW.toLocaleString()}</b> coins`;
+  }else if(me.bpass){
     const r=Math.floor(RW*.1);awardCoins(r);note=`<br>Repeat win: <b class="gold">+${r.toLocaleString()}</b> coins`;
-  }else if(me.bpass&&cloudUserId){
-    note="<br>Daily first-win reward already claimed.";
   }
   me.bd=me.bd||[];if(!me.bd.includes(bi)){me.bd.push(bi);if(B.skin&&!me.skins.includes(B.skin)){me.skins.push(B.skin);note+="<br>New skin unlocked: "+B.skin}
   if(B.title){const t=me.tts=me.tts||["Rookie"];if(!t.includes(B.title)){t.push(B.title);note+="<br>New title: "+B.title}}}
@@ -1104,7 +1105,7 @@ addEventListener("resize",()=>{if(playing)resize()});
 function start(boss){
 need();mark(typeof boss==="number"?"boss":"space");
 const bi=typeof boss==="number"?boss:-1;
-if(bi>=0){const m=mg();if(!bossOpen(bi)||(!me.admin&&!me.bpass&&(m.bt[bi]>=BOSS_TRIES||m.bw[bi])))return show("boss");m.bt[bi]++;persist()}
+if(bi>=0){const m=mg();if(!bossOpen(bi)||(!me.admin&&!me.bpass&&!cloudUserId&&(m.bt[bi]>=BOSS_TRIES||m.bw[bi])))return show("boss");m.bt[bi]++;persist()}
 if(boss==="daily"){const m=mg();if(!me.admin&&m.dc)return show("miss");m.dc=1;persist()}
 if(boss==="weekly"){if(!me.admin&&me.wk===wk())return show("miss");me.wk=wk();persist()}
 show("game");resize();hint("Move with ◀ ▶ or A/D · Boost Space · Ability E · Pause Esc · Mouse steering disabled");
