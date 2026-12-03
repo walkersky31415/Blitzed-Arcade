@@ -731,7 +731,7 @@ if(win){
 checkAch();persist();ui();const left=me.admin||me.bpass?99:BOSS_TRIES-m.bt[bi];
 if(win)overlay(B.n+" DEFEATED!","You reached "+B.goal.toLocaleString()+" points."+note,"Menu",quit,"Defeated "+B.n+"!");
 else overlay("THE BOSS WINS","You reached "+Math.floor(g.score).toLocaleString()+" of "+B.goal.toLocaleString()+" points."+(left>=99?"<br>Unlimited attempts":"<br>Attempts left today: "+left),left>0?"Try again":"Menu",left>0?()=>start(bi):quit)}
-function dailyEnd(){playing=false;const sc=Math.floor(g.score),c=g.weekly?1500+Math.floor(sc*.2):300+Math.floor(sc*.1);awardCoins(c);giveKey(g.weekly?2:1);me.runs++;runStats();checkAch();persist();ui();
+function dailyEnd(){activeRewardSource="daily";playing=false;const sc=Math.floor(g.score),c=g.weekly?1500+Math.floor(sc*.2):300+Math.floor(sc*.1);awardCoins(c);giveKey(g.weekly?2:1);me.runs++;runStats();checkAch();persist();ui();
 overlay("DAILY CHALLENGE DONE",`Score <b>${sc}</b><br>Reward <b class="gold">+${c}</b> coins. Come back tomorrow!`,"Menu",quit,"Daily challenge: "+sc)}
 const MP=[["Dodge 60 rocks","rk",60,150],["Collect 25 coins","cn",25,150],["Play 3 runs","rn",3,100],["Score 1,500 in one run","sc",1500,200],["Survive 90 seconds in one run","sv",90,200],["Survive 45 seconds without boosting","nb",45,250],["Answer 3 quiz questions correctly","qz",3,150],["Dig 300 m in Dig to the Core","dg",300,150],["Finish 2 races","rc",2,200],["Unscramble 2 words","w",2,180]];
 const picks=()=>{const h=[...today()].reduce((a,c)=>(a*31+c.charCodeAt(0))>>>0,7)%MP.length;return[0,2,4].map(o=>(h+o)%MP.length)};
@@ -749,7 +749,7 @@ card("🗓️ Weekly challenge","Same rock pattern for everyone this week. One t
 {const wg=me.wg&&me.wg.w===wk()?me.wg:{g:{},c:0},n=GK.filter(k=>wg.g[k]).length;
 card("🌐 Weekly: play every game",`Play all ${GK.length} games this week (${n} / ${GK.length}). Reward 5,000 coins + 2 keys.`,wg.c?"Claimed":n>=GK.length?"Claim":"In progress",wg.c||n<GK.length,()=>{me.wg.c=1;awardCoins(5000);giveKey(2);persist();ui();missions()})}
 card("🎁 Reward chest","Keys: "+(me.keys||0)+". Earn keys from missions, boss wins, race wins and challenges. Coins, backgrounds, titles or a jackpot.","Open (1 key)",!(me.keys>0),openChest)}
-function openChest(){if(!(me.keys>0))return;me.keys--;const r=Math.random(),bg=Object.keys(BG).filter(n=>!(me.bgs||["Deep Space"]).includes(n)),tt=Object.keys(TT).filter(n=>TT[n]!==Infinity&&!(me.tts||["Rookie"]).includes(n));let t;
+function openChest(){if(!(me.keys>0))return;activeRewardSource="chest";me.keys--;const r=Math.random(),bg=Object.keys(BG).filter(n=>!(me.bgs||["Deep Space"]).includes(n)),tt=Object.keys(TT).filter(n=>TT[n]!==Infinity&&!(me.tts||["Rookie"]).includes(n));let t;
 if(r<.1){awardCoins(25000);t="JACKPOT! +25,000 coins"}
 else if(r<.3&&(bg.length||tt.length)){if(bg.length&&(!tt.length||Math.random()<.5)){const n=bg[Math.floor(Math.random()*bg.length)];(me.bgs=me.bgs||["Deep Space"]).push(n);t="New background: "+n}else{const n=tt[Math.floor(Math.random()*tt.length)];(me.tts=me.tts||["Rookie"]).push(n);t="New title: "+n}}
 else{const c=500+Math.floor(Math.random()*4500);awardCoins(c);t="+"+c.toLocaleString()+" coins"}
@@ -791,6 +791,8 @@ function persist(){
 
 window.addEventListener("message",e=>{if(e.origin!==location.origin||e.data?.type!=="blitzed-meteor-back")return;show("mini")});\n/* ---------- navigation & UI ---------- */
 function show(id){
+const rewardSources={menu:"arcade",game:"space",bgame:"block",tgame:"tsunami",ngame:"nitro",vrgame:"voidrunner",dig:"dig",tsu:"tsunami",farm:"farm",fish:"fish",pen:"pen",mini:"mini",boss:"boss",srace:"race",miss:"missions"};
+if(rewardSources[id])activeRewardSource=rewardSources[id];
 if(me&&me.dig&&id!=="dig")persist();if(id!=="pen"){if(pk)pk.live=false;cancelAnimationFrame(pkRaf)}if(id!=="srace")clearTimeout(srT);
 if(id==="menu"&&me&&!me.guest&&me.runs>5&&Date.now()-Math.max(db.set.lb||0,db.set.nag||0)>7*864e5){db.set.nag=Date.now();save();hint("Tip: Settings → Export makes a backup of your progress.")}
 if(id==="admin"&&!(me&&me.admin))return;
@@ -816,11 +818,41 @@ let cloudUserId=null;
 let cloudSaveTimer=null;
 let serverOwnedItems=[];
 let serverWalletBalance=null;
+let activeRewardSource="arcade";
+const cloudRewardQueue=new Map();
+let cloudRewardTimer=null,cloudRewardBusy=false;
 function awardCoins(amount){
-  if(cloudUserId)return 0;
   const value=Math.max(0,Math.floor(Number(amount)||0));
+  if(!value||!me)return 0;
+  if(cloudUserId){
+    const source=activeRewardSource||"arcade";
+    cloudRewardQueue.set(source,(cloudRewardQueue.get(source)||0)+value);
+    if(!cloudRewardTimer)cloudRewardTimer=setTimeout(flushCloudRewards,350);
+    return value;
+  }
   me.coins+=value;
   return value;
+}
+async function flushCloudRewards(){
+  cloudRewardTimer=null;
+  if(cloudRewardBusy||!cloudUserId||!me)return;
+  cloudRewardBusy=true;
+  const batch=[...cloudRewardQueue.entries()];
+  cloudRewardQueue.clear();
+  for(const [source,amount] of batch){
+    try{
+      const result=await arcadeServer("wallet_reward",{source,amount:Math.min(100000,amount),request_id:crypto.randomUUID()});
+      serverWalletBalance=Number(result.balance||0);
+      me.coins=serverWalletBalance;
+      if(result.coins_awarded<amount)console.info("Server reward cap applied",source,result.coins_awarded,amount);
+    }catch(err){
+      console.warn("Server wallet reward was not confirmed",source,err);
+      if(typeof hint==="function")hint("A coin reward could not be confirmed by the server. Please check your wallet.");
+    }
+  }
+  if(cloudUserId&&me){ui();persist()}
+  cloudRewardBusy=false;
+  if(cloudRewardQueue.size&&!cloudRewardTimer)cloudRewardTimer=setTimeout(flushCloudRewards,350);
 }
 
 async function loadCloudProfile(user){
@@ -1524,7 +1556,7 @@ cx.fillStyle="#fff";cx.font="bold 14px Arial";cx.fillText("🏁",x0+w-8,y-8);
 for(const a of g.ai){cx.fillStyle=a.col;cx.beginPath();cx.arc(x0+w*Math.min(1,a.d/g.goal),y,7,0,6.3);cx.fill()}
 cx.fillStyle="#55d8ff";cx.beginPath();cx.arc(x0+w*Math.min(1,g.rd/g.goal),y,9,0,6.3);cx.fill();cx.strokeStyle="#fff";cx.lineWidth=2;cx.stroke();
 cx.fillStyle="#fff";cx.font="bold 15px Arial";cx.fillText("P"+pos+" / "+(g.ai.length+1)+" · CPU: "+g.ai.map(a=>a.n).join(", "),x0,y+24)}
-function raceEnd(){playing=false;const pos=1+g.ai.filter(a=>a.d>=g.goal).length,rw=Math.floor([0,400,250,150,80][pos]*infm("sd")*(1+(me.stars||0)*.05)*(1+sk().coin));
+function raceEnd(){activeRewardSource="race";playing=false;const pos=1+g.ai.filter(a=>a.d>=g.goal).length,rw=Math.floor([0,400,250,150,80][pos]*infm("sd")*(1+(me.stars||0)*.05)*(1+sk().coin));
 awardCoins(rw);me.runs++;runStats();ms().st.rc++;if(pos===1)me.srw=(me.srw||0)+1;checkAch();persist();ui();
 overlay(["","🥇 1ST PLACE!","🥈 2ND PLACE","🥉 3RD PLACE","4TH PLACE"][pos],`You finished the race!<br>Reward <b class="gold">+${rw.toLocaleString()}</b> coins`,"Race again",()=>start("race"),"Space Race: "+["","1st","2nd","3rd","4th"][pos])}
 function raceVsAI(){clearTimeout(srT);start("race")}
@@ -1534,7 +1566,7 @@ else{$("srStat").innerHTML="No other players are online right now.<br><small cla
 let hT=0,dip=null;const hint=t=>{const h=$("hint");h.textContent=t;h.style.opacity=1;clearTimeout(hT);hT=setTimeout(()=>h.style.opacity=0,5000)};
 addEventListener("beforeinstallprompt",e=>{e.preventDefault();dip=e;$("instB").hidden=false});
 const GK=["space","boss","nitro","dig","block","tsunami","mini","farm","fish","pen","signal","timing"];
-function mark(k){if(!me)return;const w=wk();if(!me.wg||me.wg.w!==w)me.wg={w,g:{},c:0};me.wg.g[k]=1;db.set.last=k;save()}
+function mark(k){if(!me)return;activeRewardSource=k==="srace"?"race":k==="void"?"voidrunner":k;const w=wk();if(!me.wg||me.wg.w!==w)me.wg={w,g:{},c:0};me.wg.g[k]=1;db.set.last=k;save()}
 const HUBG=[["space","🚀","Space Dodger",()=>start()],["boss","👹","Boss Mode",()=>show("boss")],["modes","🎮","Modes",()=>show("modes")],["nitro","🏁","Nitro Run",()=>nStart()],["dig","⛏️","Dig to the Core",()=>show("dig")],["block","🧱","Block Craft",()=>bStart()],["tsunami","🌊","Escape the Tsunami",()=>show("tsu")],["mini","🧠","Minigames",()=>show("mini")],["farm","🌾","Sunny Farm",()=>show("farm")],["fish","🎣","Lucky Fishing",()=>show("fish")],["pen","⚽","Penalty Kings",()=>show("pen")],["srace","🏁","Space Race",()=>show("srace")],["signal","🧠","Signal Match",()=>voidStart("signal")],["timing","⏱️","Hyper Timing",()=>voidStart("timing")],["void","🌌","Void Runner",()=>voidStart()],["meteor","☄️","Meteor Mayhem",()=>show("meteor")]];
 let hubFavoritesOnly=false;
 const HUBCAT={space:"action",boss:"action",modes:"action",nitro:"racing",dig:"building",block:"building",tsunami:"action",mini:"puzzle",farm:"casual",fish:"casual",pen:"racing",srace:"racing",signal:"puzzle",timing:"puzzle",void:"action"};
@@ -1584,7 +1616,7 @@ pkSel=-1;$("pkMsg").textContent=pkRole==="keeper"?"Five shots coming your way. P
 cancelAnimationFrame(pkRaf);pkLoop();penUI()
 }
 function pkLoop(){if(!pk||!pk.live||pkRole==="keeper")return;const t=(performance.now()/650)%2,p=t<1?t:2-t;pk.p=p;$("pkNeedle").style.left="calc("+p*100+"% - 3px)";pkRaf=requestAnimationFrame(pkLoop)}
-function pkShoot(){
+function pkShoot(){activeRewardSource="pen";
 if(!pk||!pk.live)return pkNew();
 if(pkSel<0){$("pkMsg").textContent="Pick a goal corner first!";return}
 const f=pkg(),shot=Math.floor(Math.random()*6);let res,success=false;
@@ -1621,10 +1653,10 @@ const CROPS=[["Carrot","🥕",30,12,4],["Wheat","🌾",90,40,12],["Berry","🍓"
 const fg=()=>me.farm=me.farm||{plots:Array(6).fill(null),lv:0,sel:0},fdur=c=>CROPS[c][2]*1000*Math.max(.05,Math.pow(.92,fg().lv)),fmul=()=>(1+sk().coin)*(1+.25*lv("Coin Multiplier"))*(1+.05*(me.stars||0));
 function seeds(){const f=fg(),R2=$("fSeeds");R2.innerHTML="";CROPS.forEach((c,i)=>{const b=document.createElement("button");b.className=i===f.sel?"":"sec";b.textContent=c[1]+" "+c[0]+" · 🪙 "+c[4];b.onclick=()=>{f.sel=i;seeds()};R2.appendChild(b)})}
 function ready(p){return p&&Date.now()>=p.t+fdur(p.c)}
-function harvest(i){const f=fg(),p=f.plots[i];if(!ready(p))return 0;const g=Math.floor(CROPS[p.c][3]*fmul()*infm("farm"));awardCoins(g);f.plots[i]=null;return g}
+function harvest(i){activeRewardSource="farm";const f=fg(),p=f.plots[i];if(!ready(p))return 0;const g=Math.floor(CROPS[p.c][3]*fmul()*infm("farm"));awardCoins(g);f.plots[i]=null;return g}
 function plant(i){const f=fg(),c=CROPS[f.sel][4];if(f.plots[i]||me.coins<c)return false;me.coins-=c;f.plots[i]={c:f.sel,t:Date.now()};return true}
 function fdone(){checkAch();persist();ui();farmUI()}
-function collectEggs(){const f=fg(),h=f.hens||0,n=Math.min(Math.floor((Date.now()-(f.eggT||Date.now()))/60000*h),h*30);awardCoins(Math.floor(n*8*fmul()*infm("farm")));f.eggT=Date.now()}
+function collectEggs(){activeRewardSource="farm";const f=fg(),h=f.hens||0,n=Math.min(Math.floor((Date.now()-(f.eggT||Date.now()))/60000*h),h*30);awardCoins(Math.floor(n*8*fmul()*infm("farm")));f.eggT=Date.now()}
 function farmAll(){const f=fg();f.plots.forEach((_,i)=>harvest(i));fdone()}
 function plantAll(){fg().plots.forEach((_,i)=>plant(i));fdone()}
 function farmUI(){const f=fg(),P=$("fPlots"),now=Date.now();
@@ -1644,7 +1676,7 @@ setInterval(()=>{if(me&&$("s_farm").classList.contains("on"))farmUI()},1000);
 const FISH=[["Minnow","🐟",50,6,0],["Perch","🐠",30,15,0],["Trout","🐡",20,35,1],["Salmon","🍣",12,80,2],["Pufferfish","🐡",8,150,3],["Octopus","🐙",5,400,4],["Golden koi","✨",2,2000,5]];
 const fig=()=>me.fish=me.fish||{rod:0,caught:{}};let fSt=0,fT=0;
 function fmsg(t,btn,cls){$("fScene").className="fsc "+(cls==="sec"?"wait":cls==="red"?"bite":"");$("fMsg").textContent=t;if(btn!=null){$("fBtn").textContent=btn;$("fBtn").className="dzone "+(cls||"")}}
-function fishBtn(){const f=fig();
+function fishBtn(){activeRewardSource="fish";const f=fig();
 if(fSt===0){fSt=1;f.bt=f.bait>0?(f.bait--,1):0;fmsg("Waiting for a bite…","⏳ Waiting…","sec");fT=setTimeout(()=>{fSt=2;fmsg("Bite! Reel in now!","🎣 REEL IN!","red");fT=setTimeout(()=>{fSt=0;fmsg("It got away…","🎣 Cast","")},900+f.rod*120)},1500+Math.random()*3000)}
 else if(fSt===2){clearTimeout(fT);fSt=0;const pool=FISH.filter(x=>x[4]<=f.rod),w=pool.map(x=>x[2]*(x[4]?(1+.3*f.rod)*(f.bt?2:1):1));let r=Math.random()*w.reduce((a,b)=>a+b,0),i=0;while(i<pool.length-1&&(r-=w[i])>0)i++;
 const x=pool[i],g=Math.floor(x[3]*fmul()*infm("fish")*(1+.05*Math.max(0,f.rod-6)));awardCoins(g);f.caught[x[0]]=(f.caught[x[0]]||0)+1;fmsg(`Caught ${x[1]} ${x[0]}! +🪙 ${g}`,"🎣 Cast","");checkAch();persist();ui();fishUI()}
@@ -1681,7 +1713,7 @@ else if(r<.7&&li>=3){d.stun=Date.now()+3000;dmsg("🌋 Lava pocket! Digging bloc
 else if(!d.col.includes(li)){d.col.push(li);const c=100*(li+1)*(li+1);awardCoins(c);checkAch();dmsg("✨ Rare find: "+RARE[li]+"! +"+c+" coins and +2% ore value forever.");ui()}
 else{const c=20*(li+1);awardCoins(c);dmsg("🪙 Loose coins! +"+c);ui()}}
 function sellOre(){const d=dg(),t=d.bv*dsell()+(d.frac||0),c=Math.floor(t);d.frac=t-c;awardCoins(c);d.bag=0;d.bv=0;if(c>0){checkAch();ui()}}
-function digBy(m){
+function digBy(m){activeRewardSource="dig";
 const d=dg();if(d.d>=CORE||Date.now()<(d.stun||0))return;
 if(d.bag>=dcap()-1e-9){if(!d.auto)return dmsg("Bag full! Sell your ore.");sellOre()}
 const L=DL[dl(d.d)],add=Math.min(m*dheat(dl(d.d))/L[2],dcap()-d.bag);d.bag+=add;d.bv+=add*L[3];d.d+=add;d.max=Math.max(d.max,d.d);ms().st.dg+=add;if((d.ne-=add)<=0){d.ne=40+Math.random()*80;cave(d,dl(d.d),L)}
