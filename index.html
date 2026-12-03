@@ -884,7 +884,7 @@ function prestigeCard(){
    walletSpendBusy=true;b.disabled=true;b.textContent="Resetting wallet…";
    try{const result=await arcadeServer("wallet_prestige_reset",{request_id:crypto.randomUUID()});serverWalletBalance=Number(result.balance||100);me.coins=serverWalletBalance;applyPrestige()}
    catch(err){hint(err.message||"Prestige reset failed. Your shared wallet was not changed.")}
-   finally{walletSpendBusy=false}
+   finally{walletSpendBusy=false;b.disabled=!ok||!!me.admin||!!cloudUserId&&me.coins<100;b.textContent=cloudUserId&&me.coins<100?"Need at least 100 coins":ok?"Prestige now":"Requirements not met"}
   }else applyPrestige();
  };
  d.appendChild(b);G.appendChild(d)
