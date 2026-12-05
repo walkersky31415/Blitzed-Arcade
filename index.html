@@ -2266,7 +2266,32 @@ if(!db.set.seen){db.set.seen=1;save()}
           <div class="ba-price">₹149 · Monthly</div><button type="button" class="ba-rupee" data-ba-rupee>Pay ₹149/month</button>
         </div>
       </section>
+      <section class="ba-card">
+        <h3>ADMIN OWNER</h3>
+        <p>Everything in Lite, Pro and Ultimate, plus moderation of all lower admin tiers, player activity and priority access to future moderation tools. Includes warnings, mutes, unbans, bans up to 90 days, reports, chat review, player profiles, coin history and server statistics.</p>
+        <p><strong>Coin controls require Owner approval.</strong> Admin Owner can request an add/remove; coins only change after the true Owner approves.</p>
+        <div class="ba-current" id="ba-admin_owner-current"></div>
+        <div class="ba-group"><strong>IN-GAME COINS</strong>
+          <div class="ba-price">5,000,000,000,000 coins · One-time</div>
+          <button type="button" data-ba-buy-once="admin_owner">Buy Admin Owner permanently</button>
+        </div>
+        <div class="ba-group"><strong>RUPEES (NOT AVAILABLE YET)</strong>
+          <div class="ba-price">₹1,500 · One-time</div><button type="button" class="ba-rupee" data-ba-rupee>Pay ₹1,500 once</button>
+          <div class="ba-price">₹400 · Monthly</div><button type="button" class="ba-rupee" data-ba-rupee>Pay ₹400/month</button>
+        </div>
+        <div id="ba-owner-request-tools" hidden>
+          <strong>REQUEST A COIN CHANGE</strong>
+          <p>Send the true Owner a request. No coins move until the Owner approves it.</p>
+          <input id="ba-request-player" maxlength="40" placeholder="Player's exact username">
+          <select id="ba-request-direction"><option value="add">Request to add coins</option><option value="remove">Request to remove coins</option></select>
+          <input id="ba-request-amount" type="number" min="1" max="1000000000000" step="1" placeholder="Coin amount">
+          <input id="ba-request-reason" maxlength="300" placeholder="Reason (at least 3 characters)">
+          <button type="button" id="ba-send-coin-request">Send request to Owner</button>
+        </div>
+      </section>
     </div>
+    <div id="ba-owner-notice" class="ba-note" hidden></div>
+    <div id="ba-owner-inbox" hidden></div>
     <div id="ba-message" aria-live="polite"></div>
     <div class="ba-note">Monthly coin plans renew from your shared coin wallet. If a renewal cannot be paid, the subscription expires. One-time coin purchases are permanent. Paid tiers cannot send or receive friend donations and never grant the owner's unrestricted powers.</div>
     <button type="button" class="ba-close" id="ba-shop-close">Close Shop</button>
@@ -2277,9 +2302,9 @@ if(!db.set.seen){db.set.seen=1;save()}
   const shop=document.getElementById("ba-shop");
   if(!shop||shop.dataset.initialized==="yes")return;
   shop.dataset.initialized="yes";
-  const ranks=["lite","pro","ultimate"];
-  const labels={lite:"Admin Lite",pro:"Admin Pro",ultimate:"Admin Ultimate"};
-  const rank={null:0,lite:1,pro:2,ultimate:3};
+  const ranks=["lite","pro","ultimate","admin_owner"];
+  const labels={lite:"Admin Lite",pro:"Admin Pro",ultimate:"Admin Ultimate",admin_owner:"Admin Owner"};
+  const rank={null:0,lite:1,pro:2,ultimate:3,admin_owner:4};
   let busy=false;
   function message(text,isError=false){const el=shop.querySelector("#ba-message");el.textContent=text;el.style.color=isError?"#ff9b9b":"#8bffbf"}
   function paint(){
@@ -2298,10 +2323,12 @@ if(!db.set.seen){db.set.seen=1;save()}
       const once=shop.querySelector('[data-ba-buy-once="'+t+'"]');
       const monthly=shop.querySelector('[data-ba-buy="'+t+'"]');
       once.disabled=busy||!signedIn||owner||(billing==="one_time"&&owned)||rank[current]>rank[t];
-      monthly.disabled=busy||!signedIn||owner||owned||billing==="one_time"&&!!current;
+      if(monthly){monthly.disabled=busy||!signedIn||owner||owned||billing==="one_time"&&!!current;monthly.textContent=owner?"Owner — free full access":owned?"Active":billing==="one_time"&&current?"Permanent tier already active":"Subscribe monthly";}
       once.textContent=owner?"Owner — free full access":owned?"Already owned":"Buy "+labels[t]+" once";
-      monthly.textContent=owner?"Owner — free full access":owned?"Active":billing==="one_time"&&current?"Permanent tier already active":"Subscribe monthly";
     });
+    const tools=shop.querySelector("#ba-owner-request-tools");if(tools)tools.hidden=owner||current!=="admin_owner";
+    const inbox=shop.querySelector("#ba-owner-inbox");if(inbox)inbox.hidden=!owner;
+    const notice=shop.querySelector("#ba-owner-notice");if(notice)notice.hidden=!owner;
   }
   async function buy(tier,oneTime){
     if(busy)return;
@@ -2325,6 +2352,54 @@ if(!db.set.seen){db.set.seen=1;save()}
     }catch(err){message(err.message||"Purchase failed. No rank was granted.",true)}
     finally{busy=false;paint()}
   }
+
+  const ownerInbox=shop.querySelector("#ba-owner-inbox");
+  async function loadOwnerRequests(){
+    if(!window.__blitzedMe?.admin)return;
+    const notice=shop.querySelector("#ba-owner-notice");
+    try{
+      const data=await window.arcadeServer("owner_coin_requests");
+      const requests=data.requests||[];
+      notice.hidden=false;notice.textContent=requests.length?"🔔 You have "+requests.length+" pending Admin Owner coin request"+(requests.length===1?"":"s")+".":"No pending coin requests.";
+      ownerInbox.hidden=false;ownerInbox.innerHTML="";
+      const heading=document.createElement("h4");heading.textContent="OWNER APPROVAL INBOX";ownerInbox.append(heading);
+      if(!requests.length){const empty=document.createElement("p");empty.textContent="No requests waiting for approval.";ownerInbox.append(empty);return}
+      requests.forEach(r=>{
+        const card=document.createElement("div");card.className="ba-card";
+        const details=document.createElement("p");
+        details.textContent=r.requester_username+" (Admin Owner) requests to "+r.direction+" "+Number(r.amount).toLocaleString("en-IN")+" coins "+(r.direction==="add"?"to ":"from ")+r.target_username+". Reason: "+r.reason;
+        card.append(details);
+        const approve=document.createElement("button");approve.textContent="Approve";approve.addEventListener("click",()=>decideCoinRequest(r.id,"approve"));
+        const deny=document.createElement("button");deny.className="ba-rupee";deny.textContent="Deny";deny.addEventListener("click",()=>decideCoinRequest(r.id,"deny"));
+        card.append(approve,deny);ownerInbox.append(card);
+      });
+    }catch(e){notice.hidden=false;notice.textContent="Could not load Owner notifications: "+(e.message||"Try again.")}
+  }
+  async function decideCoinRequest(id,decision){
+    if(!window.__blitzedMe?.admin)return;
+    if(!confirm((decision==="approve"?"Approve":"Deny")+" this coin request?"))return;
+    try{
+      const result=await window.arcadeServer("owner_coin_request_decide",{request_id:id,decision});
+      message(decision==="approve"?"Approved. The coin balance has been updated.":"Request denied. No coins were changed.");
+      await loadOwnerRequests();
+      if(result.balance!==undefined&&typeof window.__blitzedRefreshUi==="function")window.__blitzedRefreshUi();
+    }catch(e){message(e.message||"Could not process request.",true)}
+  }
+  shop.querySelector("#ba-send-coin-request").addEventListener("click",async()=>{
+    const target_username=shop.querySelector("#ba-request-player").value.trim();
+    const direction=shop.querySelector("#ba-request-direction").value;
+    const amount=Number(shop.querySelector("#ba-request-amount").value);
+    const reason=shop.querySelector("#ba-request-reason").value.trim();
+    if(!target_username||!Number.isSafeInteger(amount)||amount<1||amount>1000000000000||reason.length<3){message("Enter a username, a valid coin amount and a reason of at least 3 characters.",true);return}
+    const button=shop.querySelector("#ba-send-coin-request");button.disabled=true;
+    try{
+      await window.arcadeServer("admin_owner_coin_request",{target_username,direction,amount,reason});
+      shop.querySelector("#ba-request-player").value="";shop.querySelector("#ba-request-amount").value="";shop.querySelector("#ba-request-reason").value="";
+      message("Request sent to the true Owner. No coins have changed yet.");
+    }catch(e){message(e.message||"Could not send request.",true)}
+    finally{button.disabled=false}
+  });
+
   shop.querySelectorAll("[data-ba-buy]").forEach(btn=>btn.addEventListener("click",()=>buy(btn.dataset.baBuy,false)));
   shop.querySelectorAll("[data-ba-buy-once]").forEach(btn=>btn.addEventListener("click",()=>buy(btn.dataset.baBuyOnce,true)));
   shop.querySelectorAll("[data-ba-rupee]").forEach(btn=>btn.addEventListener("click",()=>message("Error: Not programmed yet. Please try coins payment.",true)));
@@ -2332,6 +2407,7 @@ if(!db.set.seen){db.set.seen=1;save()}
   document.addEventListener("keydown",e=>{if(e.key==="Escape")shop.style.display="none"});
   window.openAdminShop=async function(){
     shop.style.display="block";message("");paint();
+    if(window.__blitzedMe?.admin)await loadOwnerRequests();
     if(window.__blitzedCloudUserId){
       try{
         const d=await window.arcadeServer("admin_tier_status");
