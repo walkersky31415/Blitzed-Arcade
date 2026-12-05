@@ -2375,6 +2375,29 @@ if(!db.set.seen){db.set.seen=1;save()}
       });
     }catch(e){notice.hidden=false;notice.textContent="Could not load Owner notifications: "+(e.message||"Try again.")}
   }
+
+  const seenOwnerRequestIds=new Set();
+  async function pollOwnerCoinNotifications(){
+    if(!window.__blitzedMe?.admin||!window.__blitzedCloudUserId)return;
+    try{
+      const data=await window.arcadeServer("owner_coin_requests");
+      for(const r of (data.requests||[])){
+        if(seenOwnerRequestIds.has(r.id))continue;
+        seenOwnerRequestIds.add(r.id);
+        const note="Admin Owner "+r.requester_username+" requests to "+r.direction+" "+Number(r.amount).toLocaleString("en-IN")+" coins "+(r.direction==="add"?"to ":"from ")+r.target_username+".";
+        if("Notification" in window&&Notification.permission==="granted"){
+          new Notification("Blitzed Arcade · Coin approval",{body:note});
+        }else{
+          let toast=document.getElementById("ba-owner-toast");
+          if(!toast){toast=document.createElement("div");toast.id="ba-owner-toast";toast.style.cssText="position:fixed;z-index:99999;top:16px;left:50%;transform:translateX(-50%);width:min(92vw,560px);padding:14px 18px;border:1px solid #6bc4ff;border-radius:14px;background:#07152e;color:white;box-shadow:0 10px 35px #0009;font-weight:700";document.body.append(toast)}
+          toast.textContent="🔔 "+note+" Open Admin Shop to approve or deny.";
+          toast.hidden=false;
+        }
+      }
+    }catch(_){}
+  }
+  setInterval(pollOwnerCoinNotifications,30000);
+  setTimeout(pollOwnerCoinNotifications,5000);
   async function decideCoinRequest(id,decision){
     if(!window.__blitzedMe?.admin)return;
     if(!confirm((decision==="approve"?"Approve":"Deny")+" this coin request?"))return;
