@@ -73,7 +73,7 @@ Deno.serve(async (req: Request) => {
     const active = row?.status === "active" &&
       (row?.billing_type === "one_time" || (!!row?.next_billing_at && Date.parse(row.next_billing_at) > Date.now()));
     const ranks: Record<string, number> = { lite: 1, pro: 2, ultimate: 3 };
-    return { owner: false, rank: active ? 1 : 0, tier: active ? row?.tier : null };
+    return { owner: false, rank: active ? (row?.tier === "admin_owner" ? 2 : 1) : 0, tier: active ? row?.tier : null };
   };
 
   const allowedWhileBanned = ["profile", "wallet", "inventory", "admin_status", "admin_tier_status", "moderation_status", "report_player"];
@@ -144,7 +144,7 @@ Deno.serve(async (req: Request) => {
       if (error) throw new Error("Could not verify target tier");
       const active = row?.status === "active" &&
         (row?.billing_type === "one_time" || (!!row?.next_billing_at && Date.parse(row.next_billing_at) > Date.now()));
-      return active ? 1 : 0;
+      return active ? (row?.tier === "admin_owner" ? 2 : 1) : 0;
     };
 
     if (action === "admin_moderation_players") {
@@ -250,7 +250,7 @@ Deno.serve(async (req: Request) => {
       catch (e) { return json({ error: e instanceof Error ? e.message : "Could not verify target" }, 500); }
       if (rankOfTarget >= moderator.rank) return json({ error: "You can only moderate players with a lower admin tier than yours" }, 403);
       if (kind === "temp_ban" && (!Number.isInteger(durationHours) || durationHours < 1 || durationHours > 168)) return json({ error: "Pro bans must be between 1 hour and 7 days" }, 400);
-      if (kind === "long_ban" && (!Number.isInteger(durationHours) || durationHours < 169 || durationHours > 2160)) return json({ error: "Ultimate bans must be between 169 hours and 90 days" }, 400);
+      if (kind === "long_ban" && (moderator.rank < 2 || !Number.isInteger(durationHours) || durationHours < 169 || durationHours > 2160)) return json({ error: "Only Admin Owner can issue bans longer than 7 days, up to 90 days" }, 403);
 
       let auditDetails: Record<string, unknown> = { moderation_action: kind };
       if (kind === "delete_message") {
@@ -295,6 +295,56 @@ Deno.serve(async (req: Request) => {
     return json({ entries: data || [] });
   }
 
+
+  if (action === "admin_owner_coin_request") {
+    let moderator;
+    try { moderator = await getModeratorContext(); } catch { return json({ error: "Could not verify Admin Owner permissions" }, 500); }
+    if (moderator.rank < 2) return json({ error: "Admin Owner tier is required" }, 403);
+    const username = typeof payload.target_username === "string" ? payload.target_username.trim() : "";
+    const direction = String(payload.direction || "");
+    const amount = Number(payload.amount);
+    const reason = typeof payload.reason === "string" ? payload.reason.trim() : "";
+    if (!username || username.length > 40 || !["add","remove"].includes(direction) ||
+        !Number.isSafeInteger(amount) || amount < 1 || amount > 1000000000000 ||
+        reason.length < 3 || reason.length > 300) return json({ error: "Enter a player username, valid coin amount and 3–300 character reason" }, 400);
+    const { data: target, error: targetError } = await admin.from("profiles").select("id,username")
+      .ilike("username", username).limit(2);
+    if (targetError || !target?.length) return json({ error: "Player not found. Check the exact username." }, 404);
+    if (target.length > 1) return json({ error: "More than one player has that username. Ask the player for their exact unique username." }, 409);
+    const targetId = target[0].id;
+    const { data: isOwner, error: ownerError } = await admin.rpc("is_arcade_coin_admin", { p_user_id: targetId });
+    if (ownerError) return json({ error: "Could not verify target account" }, 500);
+    if (isOwner) return json({ error: "Coin requests cannot target the true Owner account" }, 403);
+    const { data: request, error } = await admin.from("arcade_admin_coin_requests").insert({
+      requester_id: user.id, target_user_id: targetId, direction, amount, reason
+    }).select("id").single();
+    if (error) return json({ error: "Could not send coin request to the Owner" }, 500);
+    return json({ success: true, request_id: request.id, target_username: target[0].username });
+  }
+
+  if (action === "owner_coin_requests" || action === "owner_coin_request_decide") {
+    const { data: owner, error: ownerError } = await admin.rpc("is_arcade_coin_admin", { p_user_id: user.id });
+    if (ownerError || owner !== true) return json({ error: "Only the true Owner can view or decide coin requests" }, 403);
+    if (action === "owner_coin_requests") {
+      const { data: requests, error } = await admin.from("arcade_admin_coin_requests")
+        .select("id,requester_id,target_user_id,direction,amount,reason,status,created_at")
+        .eq("status","pending").order("created_at",{ascending:true}).limit(100);
+      if (error) return json({ error: "Could not load pending coin requests" }, 500);
+      const ids = [...new Set((requests || []).flatMap(r => [r.requester_id,r.target_user_id]))];
+      const { data: profiles } = ids.length ? await admin.from("profiles").select("id,username").in("id",ids) : { data: [] };
+      const names = new Map((profiles || []).map(p => [p.id,p.username || "Player"]));
+      return json({ requests: (requests || []).map(r => ({...r, requester_username:names.get(r.requester_id)||"Admin Owner", target_username:names.get(r.target_user_id)||"Player"})) });
+    }
+    const requestId = typeof payload.request_id === "string" ? payload.request_id : "";
+    const decision = String(payload.decision || "");
+    if (!UUID_RE.test(requestId) || !["approve","deny"].includes(decision)) return json({ error: "Invalid coin request decision" }, 400);
+    const { data, error } = await admin.rpc("decide_arcade_admin_coin_request", {
+      p_request_id: requestId, p_owner_id: user.id, p_decision: decision
+    });
+    if (error) return json({ error: error.message || "Could not process coin request" }, 409);
+    return json(data);
+  }
+
   if (action === "admin_tier_status") {
     const { data: owner, error: ownerError } = await admin.rpc("is_arcade_coin_admin", { p_user_id: user.id });
     if (ownerError) {
@@ -322,7 +372,7 @@ Deno.serve(async (req: Request) => {
   if (action === "admin_tier_purchase_once") {
     const tier = typeof payload.tier === "string" ? payload.tier.toLowerCase() : "";
     const requestId = typeof payload.request_id === "string" ? payload.request_id : "";
-    if (!["lite", "pro", "ultimate"].includes(tier) || !UUID_RE.test(requestId)) {
+    if (!["lite", "pro", "ultimate", "admin_owner"].includes(tier) || !UUID_RE.test(requestId)) {
       return json({ error: "Choose a valid admin tier and try again" }, 400);
     }
     const { data, error } = await admin.rpc("purchase_arcade_admin_tier_once", {
