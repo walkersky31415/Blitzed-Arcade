@@ -534,7 +534,7 @@ input::placeholder,textarea::placeholder{color:#91a7c9}
 <div id="qBox" class="card col" hidden style="margin-top:16px"><h2 id="qT"></h2><div id="qA" class="col"></div><p id="qR" style="text-align:center"></p></div>
 <br><button class="sec" onclick="show('menu')">← Back</button></section>
 
-<section id="s_newgames" class="scr page"><div class="row" style="justify-content:flex-start;margin-bottom:12px"><button class="sec" onclick="show(\u0022menu\u0022)">⌂ Back to Arcade Home</button></div><div class="card" style="padding:8px"><iframe id="newGamesFrame" title="Blitzed Arcade standalone game" src="new-games.html" loading="lazy" onload="this.dataset.ready=\u00221\u0022;syncNewWorldWallet();if(window.__pendingNewGame!==undefined)this.contentWindow.postMessage({type:\u0022blitzed-launch-newgame\u0022,index:window.__pendingNewGame},location.origin)" style="display:block;width:100%;height:min(900px,90vh);border:0;border-radius:12px;background:#050a18"></iframe></div></section>
+<section id="s_newgames" class="scr page"><div class="row" style="justify-content:flex-start;margin-bottom:12px"><button class="sec" onclick="show(\u0022menu\u0022)">⌂ Back to Arcade Home</button></div><div class="card" style="padding:8px"><iframe id="newGamesFrame" title="Blitzed Arcade standalone game" src="new-games.html" loading="lazy" onload="this.dataset.ready=\u00221\u0022;syncNewWorldWallet()" style="display:block;width:100%;height:min(900px,90vh);border:0;border-radius:12px;background:#050a18"></iframe></div></section>
 <section id="s_meteor" class="scr page"><div class="row" style="justify-content:flex-start;margin-bottom:12px"><button class="sec" onclick="show(\u0022mini\u0022)">← Back to Minigames</button><button class="sec" onclick="show(\u0022menu\u0022)">⌂ Arcade Home</button></div><div class="hero"><h1 style="font-size:40px">☄️ METEOR MAYHEM</h1><p>Dodge meteors. Collect crystals. Save the galaxy!</p></div><div class="card" style="padding:8px"><iframe id="meteorFrame" title="Meteor Mayhem minigame" src="meteor-mayhem.html" loading="lazy" style="display:block;width:100%;height:min(760px,78vh);min-height:560px;border:0;border-radius:12px;background:#080d20"></iframe></div></section>
 <section id="s_boss" class="scr page"><div class="hero boss-hero"><h1 style="font-size:44px">👹 ARCADE BOSS LEAGUE</h1><p>Every game has its own themed boss encounter. Beat bosses in order, earn coins and keys, and unlock the next challenge. 2 attempts per boss per day.</p></div>
 <div class="grid" id="bossGrid"></div><br><button class="sec" onclick="show('menu')">← Back</button></section>
@@ -1962,13 +1962,13 @@ function syncNewWorldWallet(){
   if(f&&f.dataset.ready==="1")f.contentWindow.postMessage(newWorldWalletMessage(),location.origin);
 }
 function showNewGame(i){
+  if(!Number.isInteger(i)||i<0||i>11)return;
   need();
-  window.__pendingNewGame=i;
   show("newgames");
   const f=$("newGamesFrame");
-  if(f&&f.dataset.ready==="1"){
-    f.contentWindow.postMessage({type:"blitzed-launch-newgame",index:i},location.origin);
-    f.contentWindow.postMessage(newWorldWalletMessage(),location.origin);
+  if(f){
+    f.dataset.ready="0";
+    f.src="new-games.html?game="+encodeURIComponent(i);
   }
 }
 async function handleNewWorldStart(e){
