@@ -19,7 +19,7 @@
 const SUPABASE_URL="https://asvseemkpvbftpodimtq.supabase.co",SUPABASE_PUBLISHABLE_KEY="sb_publishable_GOj2EKHO8wpxvSCDjncSiA_DPp1guZs";
 const supabaseClient=window.supabase.createClient(SUPABASE_URL,SUPABASE_PUBLISHABLE_KEY),$=id=>document.getElementById(id);
 let session=null,donationTarget=null,profileReportTarget=null;
-let activeChatFriend=null,chatChannel=null,callChannel=null,activeCall=null,localStream=null,peerConnection=null,incomingOffer=null;
+let activeChatFriend=null,chatChannel=null,callChannel=null,activeCall=null,localStream=null,peerConnection=null,incomingOffer=null,chatLoadRequest=0;
 const safe=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 function notice(msg,kind=""){const el=$("pageNotice");el.textContent=msg;el.className="notice "+kind}
 async function api(action,payload={}){const {data,error}=await supabaseClient.functions.invoke("Blitzed-Arcade",{body:{action,...payload}});if(error)throw error;if(data?.error)throw new Error(data.error);return data}
@@ -71,15 +71,31 @@ function renderChatMessage(m){
  const time=document.createElement("div");time.className="small";time.style.marginTop="4px";time.textContent=new Date(m.created_at).toLocaleString();
  bubble.append(content,time);wrap.append(bubble);box.append(wrap);
 }
+function showChatLoadError(message,requestId){
+ if(requestId!==chatLoadRequest||!activeChatFriend)return;
+ const box=$("chatMessages");box.replaceChildren();
+ const panel=document.createElement("div");panel.className="empty";
+ const text=document.createElement("div");text.textContent="Couldn't load messages: "+message;
+ const retry=document.createElement("button");retry.className="secondary";retry.textContent="Try again";retry.style.marginTop="12px";retry.addEventListener("click",loadChatMessages);
+ panel.append(text,retry);box.append(panel);
+}
 async function loadChatMessages(){
  if(!activeChatFriend||!session?.user?.id)return;
- const me=session.user.id,other=activeChatFriend.id;
- const {data,error}=await supabaseClient.from("arcade_chat_messages").select("id,sender_id,recipient_id,content,created_at").or("and(sender_id.eq."+me+",recipient_id.eq."+other+"),and(sender_id.eq."+other+",recipient_id.eq."+me+")").order("created_at",{ascending:true}).limit(100);
- if(error){notice(error.message,"error");return}
- const box=$("chatMessages");box.innerHTML="";
- if(!(data||[]).length){box.innerHTML='<div class="empty">No messages yet. Say hello!</div>'}
- else (data||[]).forEach(renderChatMessage);
- box.scrollTop=box.scrollHeight;
+ const requestId=++chatLoadRequest,me=session.user.id,other=activeChatFriend.id;
+ const box=$("chatMessages");box.innerHTML='<div class="empty">Loading messages…</div>';
+ try{
+  const {data,error}=await supabaseClient.from("arcade_chat_messages").select("id,sender_id,recipient_id,content,created_at").or("and(sender_id.eq."+me+",recipient_id.eq."+other+"),and(sender_id.eq."+other+",recipient_id.eq."+me+")").order("created_at",{ascending:true}).limit(100).abortSignal(AbortSignal.timeout(12000));
+  if(requestId!==chatLoadRequest||!activeChatFriend||activeChatFriend.id!==other)return;
+  if(error)throw error;
+  box.innerHTML="";
+  if(!(data||[]).length){box.innerHTML='<div class="empty">No messages yet. Say hello!</div>'}
+  else (data||[]).forEach(renderChatMessage);
+  box.scrollTop=box.scrollHeight;
+ }catch(error){
+  if(requestId!==chatLoadRequest)return;
+  const message=error?.name==="TimeoutError"||error?.name==="AbortError"?"The request took too long. Check your connection and retry.":(error?.message||"Please try again.");
+  showChatLoadError(message,requestId);notice("Chat history couldn't load: "+message,"error");
+ }
 }
 async function sendChatMessage(){
  if(!activeChatFriend||!session?.user?.id)return;
@@ -94,7 +110,7 @@ async function sendChatMessage(){
  }catch(e){notice(e.message||"Message could not be sent.","error")}
  finally{input.disabled=false;input.focus()}
 }
-function closeChat(){$("chatModal").close();activeChatFriend=null}
+function closeChat(){chatLoadRequest++;$("chatModal").close();activeChatFriend=null}
 
 function callStatus(text){$("callStatus").textContent=text}
 function showCallControls(incoming){$("callAccept").hidden=!incoming;$("callDecline").hidden=!incoming;$("callEnd").hidden=false}
