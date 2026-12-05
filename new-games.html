@@ -31,6 +31,13 @@ body{background:radial-gradient(ellipse at 12% 0%,#173d69 0,transparent 38%),rad
 .pad button{min-width:64px;min-height:52px;background:linear-gradient(145deg,#1b4772,#30215e);touch-action:none;user-select:none}
 .hint{letter-spacing:.2px}
 @media(max-width:600px){.art{height:100px}.tile p{min-height:72px}.gamebar{align-items:flex-start}.stats{width:100%}.stat{font-size:12px;padding:7px 9px}}
+/* Additional in-game polish: depth, lighting and responsive HUD */
+.stage{background:radial-gradient(ellipse at 50% 0%,#214b7b 0%,#0b1630 44%,#030712 100%);isolation:isolate}
+.stage:after{content:"";position:absolute;inset:0;pointer-events:none;border-radius:inherit;background:linear-gradient(115deg,#ffffff08,transparent 24%,transparent 76%,#b78aff0b);box-shadow:inset 0 0 70px #02061199}
+.art{isolation:isolate}.art>span{filter:drop-shadow(0 8px 14px #000b)}
+.tile:focus-within{outline:2px solid var(--cyan);outline-offset:3px}
+.tile button:focus-visible,.pad button:focus-visible,.gamebar button:focus-visible{outline:3px solid #ffe18a;outline-offset:3px}
+@media(prefers-reduced-motion:reduce){.art:after,.tile,.tile:hover{animation:none;transition:none}}
 </style></head><body><main class="wrap"><div class="top"><div class="brand">⚡ BLITZED ARCADE · NEW WORLDS</div><div style="display:flex;gap:8px;flex-wrap:wrap"><button id="musicToggle" onclick="toggleMusic()">♫ MUSIC: ON</button><button onclick="exitHub()">← ARCADE HOME</button></div></div>
 <section id="lobby"><div class="hero"><div style="font-size:12px;font-weight:900;letter-spacing:3px;color:#75eaff;margin-bottom:12px">THE NEXT LEVEL STARTS HERE</div><h1>12 WORLDS.<br>12 WAYS TO PLAY.</h1><p>Race, survive, build, defend and explore. Every world has its own challenge, progression and high-score chase. Pick your next obsession.</p><div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:18px"><span class="stat">⚡ 12 UNIQUE MODES</span><span class="stat">🎮 KEYBOARD + TOUCH</span><span class="stat">🏆 PERSONAL BESTS</span></div></div><div class="grid" id="tiles"></div></section>
 <section id="play" class="game"><div class="gamebar"><button onclick="backLobby()">← ALL NEW GAMES</button><div class="stats"><div class="stat">SCORE <b id="score">0</b></div><div class="stat">BEST <b id="best">0</b></div><div class="stat">LEVEL <b id="level">1</b></div><div class="stat">ARCADE WALLET <b id="wallet">Loading…</b></div><div class="stat">TIME <b id="clock">60</b></div></div><button id="pause" onclick="togglePause()" style="background:linear-gradient(120deg,#33445f,#202b48)">Ⅱ PAUSE</button></div><div class="stage"><canvas id="cv" width="900" height="520"></canvas><div id="overlay" class="overlay"><div><h2 id="ovTitle">READY?</h2><p id="ovText"></p><button id="start">START GAME</button></div></div></div><div class="pad"><button data-key="ArrowLeft">◀</button><button data-key="ArrowUp">▲</button><button data-key="ArrowDown">▼</button><button data-key="ArrowRight">▶</button><button data-key=" ">ACTION</button></div><p class="hint" id="hint">Use arrow keys or WASD. On mobile, use the buttons.</p></section></main>
@@ -329,6 +336,26 @@ function drawBackground(){
  else if(game===10){for(let y=0;y<10;y++)for(let x=0;x<10;x++){let px=180+x*55,py=40+y*45;rect(px,py,52,42,S.map[y][x]?"#4a5268":"#292746",5);if(!S.map[y][x])rect(px+5,py+5,42,32,"#51436c",3)}}
  else if(game===11){rect(0,0,W,H,"#1b2c35");for(let x=230;x<800;x+=145){rect(x,75,95,350,"#435463",5);for(let y=110;y<390;y+=65)rect(x+7,y,81,4,"#b4d3df44")}}
 }
+function drawPremiumFx(){
+ const c=ctx;
+ c.save();
+ c.globalCompositeOperation="screen";
+ for(let i=0;i<34;i++){
+  const x=(i*149+frame*(.12+(i%4)*.035))%W;
+  const y=(i*83+Math.sin(frame*.018+i*1.7)*24+H)%H;
+  circle(x,y,.8+(i%3)*.55,i%2?"#8beeff30":"#c3a4ff26");
+ }
+ c.globalCompositeOperation="source-over";
+ const v=c.createRadialGradient(W/2,H/2,H*.18,W/2,H/2,H*.82);
+ v.addColorStop(0,"#02061100");v.addColorStop(1,"#02061188");
+ c.fillStyle=v;c.fillRect(0,0,W,H);
+ c.strokeStyle="#82eaff35";c.lineWidth=2;
+ const k=22;
+ for(const [x,dx] of [[10,1],[W-10,-1]])for(const [y,dy] of [[10,1],[H-10,-1]]){
+  c.beginPath();c.moveTo(x,y+dy*k);c.lineTo(x,y);c.lineTo(x+dx*k,y);c.stroke();
+ }
+ c.restore();
+}
 function draw(){
  drawBackground();const s=S;
  text(G[game]?.[0]?.toUpperCase()||"BLITZED",24,30,17,"#e5f8ff");
@@ -389,6 +416,7 @@ function draw(){
   text("ORDER "+Math.min(s.order+1,s.orderList.length)+"/"+s.orderList.length+" · "+(s.orderList[s.order]||"READY"),450,490,16,"#fff","center");
  }
  for(const p of s.parts){p.x+=p.vx*.25;p.y+=p.vy*.25;p.life-=1;ctx.globalAlpha=clamp(p.life/p.max,0,1);circle(p.x,p.y,3,p.color)}ctx.globalAlpha=1;s.parts=s.parts.filter(p=>p.life>0);
+ drawPremiumFx();
  if(paused){rect(0,0,W,H,"#020817cc");text("PAUSED",450,250,44,"#a9f2ff","center");text("Press P or RESUME",450,285,16,"#fff","center")}
 }
 cv.addEventListener("click",e=>{
