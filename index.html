@@ -462,6 +462,7 @@ input::placeholder,textarea::placeholder{color:#91a7c9}
 <button class="sec" onclick="show('shop')">🛒 Shop</button>
 <button class="sec" onclick="show('wallet')">🪙 Wallet</button><button class="sec" type="button" onclick="window.location.assign('friends.html')">👥 Friends</button>
 <button class="sec" onclick="openAdminShop()">⚡ Admin Shop</button>
+<button class="sec" type="button" onclick="openCoinShop()">🪙 Coin Shop</button>
 <button class="sec" onclick="show('board')">🏆 Leaderboard</button>
 <button class="sec" onclick="show('ach')">🏅 Achievements</button>
 <button class="sec" onclick="show('coll')">📚 Collection</button>
@@ -2445,6 +2446,54 @@ if(!db.set.seen){db.set.seen=1;save()}
 <!-- END BLITZED ARCADE ADMIN SHOP -->
 
  
+
+<!-- BLITZED ARCADE - RUPEE COIN SHOP -->
+<style>
+#bc-shop{display:none;position:fixed;inset:0;z-index:10020;overflow:auto;background:#020611f2;padding:24px 14px}
+#bc-shop .bc-wrap{max-width:900px;margin:30px auto;background:linear-gradient(145deg,#0a1c3b,#071126);border:1px solid #37649b;border-radius:18px;padding:24px;box-shadow:0 20px 70px #000b}
+#bc-shop h2{text-align:center;color:#ffe28a;font-size:28px;margin-bottom:8px}
+#bc-shop .bc-sub{text-align:center;color:#c2d3ef;line-height:1.5;margin-bottom:18px}
+#bc-shop .bc-status{text-align:center;color:#ffc979;font-weight:bold;margin:12px 0 18px}
+#bc-shop .bc-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:12px}
+#bc-shop .bc-card{background:#0d2040;border:1px solid #31527d;border-radius:13px;padding:17px;text-align:center}
+#bc-shop .bc-card h3{color:#fff;font-size:19px;margin-bottom:9px}
+#bc-shop .bc-price{font-size:24px;font-weight:800;color:#ffe28a;margin:8px 0}
+#bc-shop .bc-coins{color:#8bffbf;font-weight:bold;line-height:1.4;min-height:38px}
+#bc-shop button{width:100%;padding:12px;margin-top:12px;border:0;border-radius:9px;background:#d5b7ff;color:#170c2c;font-weight:bold;font-size:14px;cursor:pointer}
+#bc-shop .bc-close{display:block;max-width:220px;margin:22px auto 0;background:#303b59;color:white}
+#bc-shop .bc-error{text-align:center;color:#ff9aa8;min-height:24px;margin-top:16px;line-height:1.4}
+</style>
+<div id="bc-shop" role="dialog" aria-modal="true" aria-labelledby="bc-shop-title">
+ <div class="bc-wrap">
+  <h2 id="bc-shop-title">🪙 BLITZED COIN SHOP</h2>
+  <p class="bc-sub">Choose a rupee package to see the in-game coins included.</p>
+  <div class="bc-status">RUPEES (NOT AVAILABLE YET)</div>
+  <div class="bc-grid">
+   <section class="bc-card"><h3>Starter Pack</h3><div class="bc-price">₹199</div><div class="bc-coins">1,900,000,000 in-game coins</div><button type="button" data-bc-buy>Buy for ₹199</button></section>
+   <section class="bc-card"><h3>Quick Pack</h3><div class="bc-price">₹20</div><div class="bc-coins">250,000,000 in-game coins</div><button type="button" data-bc-buy>Buy for ₹20</button></section>
+   <section class="bc-card"><h3>Ultra Pack</h3><div class="bc-price">₹1,000</div><div class="bc-coins">2,400,000,000,000 in-game coins</div><button type="button" data-bc-buy>Buy for ₹1,000</button></section>
+   <section class="bc-card"><h3>Mini Pack</h3><div class="bc-price">₹10</div><div class="bc-coins">100,000,000 in-game coins</div><button type="button" data-bc-buy>Buy for ₹10</button></section>
+   <section class="bc-card"><h3>Big Pack</h3><div class="bc-price">₹100</div><div class="bc-coins">1,000,000,000 in-game coins</div><button type="button" data-bc-buy>Buy for ₹100</button></section>
+  </div>
+  <p class="bc-error" id="bc-error" role="status" aria-live="polite"></p>
+  <button class="bc-close" id="bc-shop-close" type="button">Close Coin Shop</button>
+ </div>
+</div>
+<script>
+(function(){
+ const shop=document.getElementById("bc-shop");
+ if(!shop)return;
+ const error=document.getElementById("bc-error");
+ shop.querySelectorAll("[data-bc-buy]").forEach(btn=>btn.addEventListener("click",()=>{
+   error.textContent="Error: Not programmed yet. Please try again later.";
+ }));
+ document.getElementById("bc-shop-close").addEventListener("click",()=>{shop.style.display="none"});
+ document.addEventListener("keydown",e=>{if(e.key==="Escape")shop.style.display="none"});
+ window.openCoinShop=function(){shop.style.display="block";error.textContent="";};
+})();
+</script>
+<!-- END BLITZED ARCADE RUPEE COIN SHOP -->
+
 <!-- BLITZED ARCADE - PS5 DUALSENSE SUPPORT -->
 <script>
 (function () {
