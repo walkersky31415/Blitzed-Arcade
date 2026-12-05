@@ -415,4 +415,6 @@ window.addEventListener("message",e=>{
  else if(e.data?.type==="newWorldReward"){$("wallet").textContent="🪙 "+Number(e.data.balance||0).toLocaleString();$("ovText").textContent="Score "+score+". "+(Number(e.data.coins)>0?"Reward +"+Number(e.data.coins)+" shared coins. ":"No coins awarded. ")+(e.data.message||"")+" Balance "+Number(e.data.balance||0).toLocaleString()+"."}
 });
 renderTiles();
+const requestedGame=Number(new URLSearchParams(location.search).get("game"));
+if(Number.isInteger(requestedGame)&&requestedGame>=0&&requestedGame<G.length)choose(requestedGame);
 </script></body></html>
