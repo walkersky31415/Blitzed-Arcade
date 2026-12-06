@@ -2449,27 +2449,30 @@ if(!db.set.seen){db.set.seen=1;save()}
 
 <!-- BLITZED ARCADE - RUPEE COIN SHOP -->
 <style>
-#bc-shop{display:none;position:fixed;inset:0;z-index:10020;overflow:auto;background:rgba(1,5,18,.94);backdrop-filter:blur(12px);padding:24px 14px}
-#bc-shop .bc-wrap{max-width:980px;margin:22px auto;background:linear-gradient(145deg,#0c2146,#071126 68%,#15103b);border:1px solid #4b79bd;border-radius:22px;padding:clamp(18px,3vw,30px);box-shadow:0 24px 90px #000c}
-#bc-shop h2{text-align:center;color:#fff;font-size:clamp(25px,4vw,34px);letter-spacing:1px;text-shadow:0 0 24px #329dff;margin-bottom:8px}
-#bc-shop .bc-sub{text-align:center;color:#c2d3ef;line-height:1.55;margin:0 auto 18px;max-width:620px}
-#bc-shop .bc-status{text-align:center;color:#ffe09a;font-size:12px;letter-spacing:2px;font-weight:900;margin:12px auto 20px;padding:9px 14px;border:1px solid #a67d3e;border-radius:999px;width:max-content;max-width:100%;background:#ffcf6812}
-#bc-shop .bc-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:14px}
-#bc-shop .bc-card{position:relative;overflow:hidden;background:linear-gradient(145deg,#142e56,#0a1933);border:1px solid #315b91;border-radius:16px;padding:20px 17px;text-align:center;box-shadow:0 12px 28px #0005;transition:transform .18s,border-color .18s,box-shadow .18s}
-#bc-shop .bc-card:hover{transform:translateY(-3px);border-color:#65baff;box-shadow:0 16px 34px #147cff2b}
-#bc-shop .bc-card.bc-featured{border-color:#f4cf72;background:linear-gradient(145deg,#3a2d19,#122343 70%);box-shadow:0 0 0 1px #f4cf7233,0 14px 34px #0006}
-#bc-shop .bc-ribbon{display:inline-block;font-size:10px;font-weight:900;letter-spacing:1.5px;color:#ffe39a;background:#ffe39a18;border:1px solid #d9b65b66;border-radius:999px;padding:5px 9px;margin-bottom:12px}
-#bc-shop .bc-icon{font-size:32px;margin:3px 0 10px;filter:drop-shadow(0 0 12px #54baff66)}
-#bc-shop .bc-card h3{color:#fff;font-size:19px;margin-bottom:9px}
-#bc-shop .bc-price{font-size:27px;font-weight:900;color:#ffe28a;margin:9px 0}
-#bc-shop .bc-coins{color:#8bffbf;font-weight:800;line-height:1.4;min-height:40px;font-size:14px}
-#bc-shop .bc-card button,#bc-shop .bc-action{width:100%;padding:12px;margin-top:14px;border:0;border-radius:10px;background:linear-gradient(100deg,#67c7ff,#b8a0ff);color:#10152d;font-weight:900;font-size:14px;cursor:pointer}
-#bc-shop .bc-featured button{background:linear-gradient(100deg,#ffe08b,#ffad55)}
+#bc-shop{display:none;position:fixed;inset:0;z-index:10020;overflow:auto;background:radial-gradient(ellipse at 50% 0%,#153c83aa,transparent 55%),rgba(1,4,16,.97);backdrop-filter:blur(16px);padding:clamp(12px,3vw,28px);font-family:"Trebuchet MS",Arial,sans-serif}
+#bc-shop .bc-wrap{position:relative;max-width:1080px;margin:12px auto;background:radial-gradient(ellipse at 50% -10%,#16478c55,transparent 50%),linear-gradient(145deg,#07152e,#080d22 72%,#130d31);border:1px solid #3b8cff;border-radius:22px;padding:clamp(18px,3vw,34px);box-shadow:0 0 0 1px #8a5cff33,0 24px 90px #000e,inset 0 1px #b8e6ff22;overflow:hidden}
+#bc-shop .bc-wrap:before{content:"";position:absolute;inset:0 0 auto;height:3px;background:linear-gradient(90deg,#00d9ff,#536dff,#bb59ff,#ff9b42);pointer-events:none}
+#bc-shop h2{text-align:center;color:#fff;font-size:clamp(27px,4.5vw,40px);font-weight:1000;letter-spacing:2px;text-shadow:0 0 22px #298dff99;margin:4px 0 8px}
+#bc-shop .bc-sub{text-align:center;color:#c8d9ff;line-height:1.6;margin:0 auto 18px;max-width:660px;font-size:15px}
+#bc-shop .bc-status{text-align:center;color:#ffd98a;font-size:12px;letter-spacing:2px;font-weight:1000;margin:14px auto 22px;padding:10px 16px;border:1px solid #d79a42;border-radius:999px;width:max-content;max-width:100%;background:linear-gradient(90deg,#ffb13b18,#ffdc7c12);box-shadow:0 0 20px #ffb13b12}
+#bc-shop .bc-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr));gap:16px}
+#bc-shop .bc-card{position:relative;overflow:hidden;display:flex;flex-direction:column;align-items:center;background:linear-gradient(150deg,#102b55,#0a1732 72%);border:1px solid #315b91;border-radius:17px;padding:20px 17px;text-align:center;box-shadow:0 12px 28px #0006,inset 0 1px #ffffff12;transition:transform .18s,border-color .18s,box-shadow .18s}
+#bc-shop .bc-card:before{content:"";position:absolute;inset:0 0 auto;height:2px;background:linear-gradient(90deg,transparent,#39cfff,#9267ff,transparent);opacity:.85}
+#bc-shop .bc-card:after{content:"";position:absolute;width:120px;height:120px;border:14px solid #7dbdff0b;border-radius:50%;right:-58px;bottom:-72px;pointer-events:none}
+#bc-shop .bc-card:hover{transform:translateY(-4px);border-color:#6bcaff;box-shadow:0 16px 34px #147cff35,0 0 24px #4b8cff20}
+#bc-shop .bc-card.bc-featured{border-color:#a56dff;background:radial-gradient(ellipse at 50% 0%,#7b42d333,transparent 65%),linear-gradient(150deg,#202052,#0b1734 72%);box-shadow:0 0 0 1px #a56dff33,0 14px 34px #0007}
+#bc-shop .bc-ribbon{display:inline-block;font-size:10px;font-weight:1000;letter-spacing:1.7px;color:#e7c8ff;background:#a35cff22;border:1px solid #b87cff88;border-radius:999px;padding:6px 11px;margin-bottom:8px}
+#bc-shop .bc-icon{font-size:36px;margin:5px 0 10px;filter:drop-shadow(0 0 14px #54baff88)}
+#bc-shop .bc-card h3{color:#fff;font-size:20px;font-weight:900;margin-bottom:6px}
+#bc-shop .bc-price{font-size:30px;font-weight:1000;color:#ffe08a;margin:7px 0 10px;text-shadow:0 0 16px #ffc85a33}
+#bc-shop .bc-coins{color:#78ffc0;font-weight:900;line-height:1.45;min-height:42px;font-size:15px;display:flex;align-items:center;justify-content:center}
+#bc-shop .bc-card button,#bc-shop .bc-action{width:100%;padding:13px;margin-top:16px;border:1px solid #9bdcff66;border-radius:11px;background:linear-gradient(100deg,#168dff,#675cff 58%,#9d55ef);color:#fff;font-weight:1000;font-size:14px;cursor:pointer;box-shadow:0 7px 20px #286dff44}
+#bc-shop .bc-featured button{background:linear-gradient(100deg,#a65cff,#5e65ff);border-color:#d8aaff88}
 #bc-shop .bc-error{text-align:center;color:#ff9aa8;min-height:24px;margin-top:14px;line-height:1.45}
 #bc-shop .bc-panel{margin-top:20px;padding:18px;border:1px solid #315b91;border-radius:16px;background:#07152b}
 #bc-shop .bc-panel h3{font-size:17px;margin-bottom:7px;color:#eaf5ff}
 #bc-shop .bc-panel p{font-size:13px;color:#aebfda;line-height:1.5}
-#bc-shop .bc-confirm{display:none;margin-top:16px;padding:16px;border:1px solid #d9b65b88;border-radius:14px;background:#d9b65b12}
+#bc-shop .bc-confirm{display:none;margin-top:16px;padding:16px;border:1px solid #8e75ff88;border-radius:14px;background:#8e75ff12}
 #bc-shop .bc-confirm.on{display:block}
 #bc-shop .bc-confirm strong{color:#ffe28a}
 #bc-shop .bc-confirm .bc-actions{display:flex;gap:10px;margin-top:12px;flex-wrap:wrap}
@@ -2483,20 +2486,20 @@ if(!db.set.seen){db.set.seen=1;save()}
 #bc-shop .bc-history-row small{display:block;color:#9fb3d1;margin-top:4px}
 #bc-shop .bc-history-row b{color:#8bffbf;white-space:nowrap}
 #bc-shop .bc-history-empty{padding:14px;text-align:center;color:#aebfda;background:#0d1e38;border-radius:10px;font-size:13px;line-height:1.5}
-#bc-shop .bc-close{display:block;max-width:220px;margin:22px auto 0;background:#303b59;color:white}
-@media(max-width:520px){#bc-shop{padding:10px}#bc-shop .bc-wrap{margin:8px auto;padding:16px}.bc-history-row{align-items:flex-start;flex-direction:column}}
-</style>
+#bc-shop .bc-close{display:block;max-width:240px;margin:24px auto 0;background:linear-gradient(100deg,#243c67,#354b78);border:1px solid #6b91c9;color:white}
+@media(max-width:520px){#bc-shop{padding:8px}#bc-shop .bc-wrap{margin:4px auto;padding:16px;border-radius:16px}#bc-shop .bc-grid{grid-template-columns:1fr 1fr;gap:10px}#bc-shop .bc-card{padding:15px 10px}#bc-shop .bc-price{font-size:25px}#bc-shop .bc-card h3{font-size:16px}#bc-shop .bc-coins{font-size:12px}#bc-shop .bc-card button{font-size:12px;padding:11px 6px}.bc-history-row{align-items:flex-start;flex-direction:column}}
+@media(max-width:360px){#bc-shop .bc-grid{grid-template-columns:1fr}}</style>
 <div id="bc-shop" role="dialog" aria-modal="true" aria-labelledby="bc-shop-title">
  <div class="bc-wrap">
   <h2 id="bc-shop-title">🪙 BLITZED COIN SHOP</h2>
   <p class="bc-sub">Choose a pack, review the exact amount, and check your previous Coin Shop purchases.</p>
   <div class="bc-status">RUPEE PAYMENTS · NOT AVAILABLE YET</div>
   <div class="bc-grid">
-   <section class="bc-card"><div class="bc-icon">🚀</div><h3>Starter Pack</h3><div class="bc-price">₹199</div><div class="bc-coins">1,900,000,000 coins</div><button type="button" data-bc-buy data-price="₹199" data-coins="1,900,000,000" data-pack="Starter Pack">Review pack</button></section>
-   <section class="bc-card"><div class="bc-icon">⚡</div><h3>Quick Pack</h3><div class="bc-price">₹20</div><div class="bc-coins">250,000,000 coins</div><button type="button" data-bc-buy data-price="₹20" data-coins="250,000,000" data-pack="Quick Pack">Review pack</button></section>
-   <section class="bc-card bc-featured"><div class="bc-ribbon">ULTRA PACK</div><div class="bc-icon">👑</div><h3>Ultra Pack</h3><div class="bc-price">₹1,000</div><div class="bc-coins">2,400,000,000,000 coins</div><button type="button" data-bc-buy data-price="₹1,000" data-coins="2,400,000,000,000" data-pack="Ultra Pack">Review pack</button></section>
    <section class="bc-card"><div class="bc-icon">🪙</div><h3>Mini Pack</h3><div class="bc-price">₹10</div><div class="bc-coins">100,000,000 coins</div><button type="button" data-bc-buy data-price="₹10" data-coins="100,000,000" data-pack="Mini Pack">Review pack</button></section>
+   <section class="bc-card"><div class="bc-icon">⚡</div><h3>Quick Pack</h3><div class="bc-price">₹20</div><div class="bc-coins">250,000,000 coins</div><button type="button" data-bc-buy data-price="₹20" data-coins="250,000,000" data-pack="Quick Pack">Review pack</button></section>
    <section class="bc-card"><div class="bc-icon">💎</div><h3>Big Pack</h3><div class="bc-price">₹100</div><div class="bc-coins">1,000,000,000 coins</div><button type="button" data-bc-buy data-price="₹100" data-coins="1,000,000,000" data-pack="Big Pack">Review pack</button></section>
+   <section class="bc-card"><div class="bc-icon">🚀</div><h3>Starter Pack</h3><div class="bc-price">₹199</div><div class="bc-coins">1,900,000,000 coins</div><button type="button" data-bc-buy data-price="₹199" data-coins="1,900,000,000" data-pack="Starter Pack">Review pack</button></section>
+   <section class="bc-card bc-featured"><div class="bc-ribbon">TOP-TIER PACK</div><div class="bc-icon">👑</div><h3>Ultra Pack</h3><div class="bc-price">₹1,000</div><div class="bc-coins">2,400,000,000,000 coins</div><button type="button" data-bc-buy data-price="₹1,000" data-coins="2,400,000,000,000" data-pack="Ultra Pack">Review pack</button></section>
   </div>
   <div class="bc-confirm" id="bc-confirm" aria-live="polite">
    <h3>Confirm package</h3>
