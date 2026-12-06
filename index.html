@@ -2449,33 +2449,65 @@ if(!db.set.seen){db.set.seen=1;save()}
 
 <!-- BLITZED ARCADE - RUPEE COIN SHOP -->
 <style>
-#bc-shop{display:none;position:fixed;inset:0;z-index:10020;overflow:auto;background:#020611f2;padding:24px 14px}
-#bc-shop .bc-wrap{max-width:900px;margin:30px auto;background:linear-gradient(145deg,#0a1c3b,#071126);border:1px solid #37649b;border-radius:18px;padding:24px;box-shadow:0 20px 70px #000b}
-#bc-shop h2{text-align:center;color:#ffe28a;font-size:28px;margin-bottom:8px}
-#bc-shop .bc-sub{text-align:center;color:#c2d3ef;line-height:1.5;margin-bottom:18px}
-#bc-shop .bc-status{text-align:center;color:#ffc979;font-weight:bold;margin:12px 0 18px}
-#bc-shop .bc-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:12px}
-#bc-shop .bc-card{background:#0d2040;border:1px solid #31527d;border-radius:13px;padding:17px;text-align:center}
+#bc-shop{display:none;position:fixed;inset:0;z-index:10020;overflow:auto;background:rgba(1,5,18,.94);backdrop-filter:blur(12px);padding:24px 14px}
+#bc-shop .bc-wrap{max-width:980px;margin:22px auto;background:linear-gradient(145deg,#0c2146,#071126 68%,#15103b);border:1px solid #4b79bd;border-radius:22px;padding:clamp(18px,3vw,30px);box-shadow:0 24px 90px #000c}
+#bc-shop h2{text-align:center;color:#fff;font-size:clamp(25px,4vw,34px);letter-spacing:1px;text-shadow:0 0 24px #329dff;margin-bottom:8px}
+#bc-shop .bc-sub{text-align:center;color:#c2d3ef;line-height:1.55;margin:0 auto 18px;max-width:620px}
+#bc-shop .bc-status{text-align:center;color:#ffe09a;font-size:12px;letter-spacing:2px;font-weight:900;margin:12px auto 20px;padding:9px 14px;border:1px solid #a67d3e;border-radius:999px;width:max-content;max-width:100%;background:#ffcf6812}
+#bc-shop .bc-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:14px}
+#bc-shop .bc-card{position:relative;overflow:hidden;background:linear-gradient(145deg,#142e56,#0a1933);border:1px solid #315b91;border-radius:16px;padding:20px 17px;text-align:center;box-shadow:0 12px 28px #0005;transition:transform .18s,border-color .18s,box-shadow .18s}
+#bc-shop .bc-card:hover{transform:translateY(-3px);border-color:#65baff;box-shadow:0 16px 34px #147cff2b}
+#bc-shop .bc-card.bc-featured{border-color:#f4cf72;background:linear-gradient(145deg,#3a2d19,#122343 70%);box-shadow:0 0 0 1px #f4cf7233,0 14px 34px #0006}
+#bc-shop .bc-ribbon{display:inline-block;font-size:10px;font-weight:900;letter-spacing:1.5px;color:#ffe39a;background:#ffe39a18;border:1px solid #d9b65b66;border-radius:999px;padding:5px 9px;margin-bottom:12px}
+#bc-shop .bc-icon{font-size:32px;margin:3px 0 10px;filter:drop-shadow(0 0 12px #54baff66)}
 #bc-shop .bc-card h3{color:#fff;font-size:19px;margin-bottom:9px}
-#bc-shop .bc-price{font-size:24px;font-weight:800;color:#ffe28a;margin:8px 0}
-#bc-shop .bc-coins{color:#8bffbf;font-weight:bold;line-height:1.4;min-height:38px}
-#bc-shop button{width:100%;padding:12px;margin-top:12px;border:0;border-radius:9px;background:#d5b7ff;color:#170c2c;font-weight:bold;font-size:14px;cursor:pointer}
+#bc-shop .bc-price{font-size:27px;font-weight:900;color:#ffe28a;margin:9px 0}
+#bc-shop .bc-coins{color:#8bffbf;font-weight:800;line-height:1.4;min-height:40px;font-size:14px}
+#bc-shop .bc-card button,#bc-shop .bc-action{width:100%;padding:12px;margin-top:14px;border:0;border-radius:10px;background:linear-gradient(100deg,#67c7ff,#b8a0ff);color:#10152d;font-weight:900;font-size:14px;cursor:pointer}
+#bc-shop .bc-featured button{background:linear-gradient(100deg,#ffe08b,#ffad55)}
+#bc-shop .bc-error{text-align:center;color:#ff9aa8;min-height:24px;margin-top:14px;line-height:1.45}
+#bc-shop .bc-panel{margin-top:20px;padding:18px;border:1px solid #315b91;border-radius:16px;background:#07152b}
+#bc-shop .bc-panel h3{font-size:17px;margin-bottom:7px;color:#eaf5ff}
+#bc-shop .bc-panel p{font-size:13px;color:#aebfda;line-height:1.5}
+#bc-shop .bc-confirm{display:none;margin-top:16px;padding:16px;border:1px solid #d9b65b88;border-radius:14px;background:#d9b65b12}
+#bc-shop .bc-confirm.on{display:block}
+#bc-shop .bc-confirm strong{color:#ffe28a}
+#bc-shop .bc-confirm .bc-actions{display:flex;gap:10px;margin-top:12px;flex-wrap:wrap}
+#bc-shop .bc-confirm button{flex:1;min-width:130px;margin:0}
+#bc-shop .bc-confirm .bc-cancel{background:#263b5d;color:#fff}
+#bc-shop .bc-history{margin-top:20px;padding:18px;border:1px solid #315b91;border-radius:16px;background:#07152b}
+#bc-shop .bc-history-head{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+#bc-shop .bc-history-head button{width:auto;margin:0;padding:9px 13px;background:#24466f;color:#fff}
+#bc-shop .bc-history-list{display:grid;gap:8px;margin-top:12px}
+#bc-shop .bc-history-row{display:flex;justify-content:space-between;gap:12px;align-items:center;padding:11px 12px;border-radius:10px;background:#102444;border:1px solid #294b76}
+#bc-shop .bc-history-row small{display:block;color:#9fb3d1;margin-top:4px}
+#bc-shop .bc-history-row b{color:#8bffbf;white-space:nowrap}
+#bc-shop .bc-history-empty{padding:14px;text-align:center;color:#aebfda;background:#0d1e38;border-radius:10px;font-size:13px;line-height:1.5}
 #bc-shop .bc-close{display:block;max-width:220px;margin:22px auto 0;background:#303b59;color:white}
-#bc-shop .bc-error{text-align:center;color:#ff9aa8;min-height:24px;margin-top:16px;line-height:1.4}
+@media(max-width:520px){#bc-shop{padding:10px}#bc-shop .bc-wrap{margin:8px auto;padding:16px}.bc-history-row{align-items:flex-start;flex-direction:column}}
 </style>
 <div id="bc-shop" role="dialog" aria-modal="true" aria-labelledby="bc-shop-title">
  <div class="bc-wrap">
   <h2 id="bc-shop-title">🪙 BLITZED COIN SHOP</h2>
-  <p class="bc-sub">Choose a rupee package to see the in-game coins included.</p>
-  <div class="bc-status">RUPEES (NOT AVAILABLE YET)</div>
+  <p class="bc-sub">Choose a pack, review the exact amount, and check your previous Coin Shop purchases.</p>
+  <div class="bc-status">RUPEE PAYMENTS · NOT AVAILABLE YET</div>
   <div class="bc-grid">
-   <section class="bc-card"><h3>Starter Pack</h3><div class="bc-price">₹199</div><div class="bc-coins">1,900,000,000 in-game coins</div><button type="button" data-bc-buy>Buy for ₹199</button></section>
-   <section class="bc-card"><h3>Quick Pack</h3><div class="bc-price">₹20</div><div class="bc-coins">250,000,000 in-game coins</div><button type="button" data-bc-buy>Buy for ₹20</button></section>
-   <section class="bc-card"><h3>Ultra Pack</h3><div class="bc-price">₹1,000</div><div class="bc-coins">2,400,000,000,000 in-game coins</div><button type="button" data-bc-buy>Buy for ₹1,000</button></section>
-   <section class="bc-card"><h3>Mini Pack</h3><div class="bc-price">₹10</div><div class="bc-coins">100,000,000 in-game coins</div><button type="button" data-bc-buy>Buy for ₹10</button></section>
-   <section class="bc-card"><h3>Big Pack</h3><div class="bc-price">₹100</div><div class="bc-coins">1,000,000,000 in-game coins</div><button type="button" data-bc-buy>Buy for ₹100</button></section>
+   <section class="bc-card"><div class="bc-icon">🚀</div><h3>Starter Pack</h3><div class="bc-price">₹199</div><div class="bc-coins">1,900,000,000 coins</div><button type="button" data-bc-buy data-price="₹199" data-coins="1,900,000,000" data-pack="Starter Pack">Review pack</button></section>
+   <section class="bc-card"><div class="bc-icon">⚡</div><h3>Quick Pack</h3><div class="bc-price">₹20</div><div class="bc-coins">250,000,000 coins</div><button type="button" data-bc-buy data-price="₹20" data-coins="250,000,000" data-pack="Quick Pack">Review pack</button></section>
+   <section class="bc-card bc-featured"><div class="bc-ribbon">ULTRA PACK</div><div class="bc-icon">👑</div><h3>Ultra Pack</h3><div class="bc-price">₹1,000</div><div class="bc-coins">2,400,000,000,000 coins</div><button type="button" data-bc-buy data-price="₹1,000" data-coins="2,400,000,000,000" data-pack="Ultra Pack">Review pack</button></section>
+   <section class="bc-card"><div class="bc-icon">🪙</div><h3>Mini Pack</h3><div class="bc-price">₹10</div><div class="bc-coins">100,000,000 coins</div><button type="button" data-bc-buy data-price="₹10" data-coins="100,000,000" data-pack="Mini Pack">Review pack</button></section>
+   <section class="bc-card"><div class="bc-icon">💎</div><h3>Big Pack</h3><div class="bc-price">₹100</div><div class="bc-coins">1,000,000,000 coins</div><button type="button" data-bc-buy data-price="₹100" data-coins="1,000,000,000" data-pack="Big Pack">Review pack</button></section>
+  </div>
+  <div class="bc-confirm" id="bc-confirm" aria-live="polite">
+   <h3>Confirm package</h3>
+   <p id="bc-confirm-copy"></p>
+   <div class="bc-actions"><button type="button" id="bc-confirm-buy">Continue</button><button type="button" class="bc-cancel" id="bc-confirm-cancel">Cancel</button></div>
   </div>
   <p class="bc-error" id="bc-error" role="status" aria-live="polite"></p>
+  <section class="bc-history">
+   <div class="bc-history-head"><div><h3>📜 Coin Shop Purchase History</h3><p id="bc-history-note">Sign in to check your account's purchase records.</p></div><button type="button" id="bc-history-refresh">Refresh history</button></div>
+   <div class="bc-history-list" id="bc-history-list"><div class="bc-history-empty">No Coin Shop purchase history loaded yet.</div></div>
+  </section>
   <button class="bc-close" id="bc-shop-close" type="button">Close Coin Shop</button>
  </div>
 </div>
@@ -2484,12 +2516,59 @@ if(!db.set.seen){db.set.seen=1;save()}
  const shop=document.getElementById("bc-shop");
  if(!shop)return;
  const error=document.getElementById("bc-error");
+ const confirmBox=document.getElementById("bc-confirm");
+ const confirmCopy=document.getElementById("bc-confirm-copy");
+ const historyList=document.getElementById("bc-history-list");
+ const historyNote=document.getElementById("bc-history-note");
+ let selectedPack=null;
+ function closeConfirm(){confirmBox.classList.remove("on");selectedPack=null;}
+ async function loadHistory(){
+   if(!window.__blitzedCloudUserId||typeof window.arcadeServer!=="function"){
+     historyNote.textContent="Sign in to check your shared account history.";
+     historyList.innerHTML='<div class="bc-history-empty">Sign in to view purchase records linked to your cloud wallet. Guest purchases are not recorded here.</div>';
+     return;
+   }
+   historyNote.textContent="Loading your secure server records…";
+   historyList.innerHTML='<div class="bc-history-empty">Loading purchase history…</div>';
+   const refresh=document.getElementById("bc-history-refresh");refresh.disabled=true;
+   try{
+     const data=await window.arcadeServer("wallet");
+     const rows=Array.isArray(data?.transactions)?data.transactions:[];
+     const purchases=rows.filter(tx=>/coin shop|coin pack|rupee pack|paid coin/i.test(String(tx.reason||"")+" "+String(tx.item_id||"")));
+     historyList.innerHTML="";
+     if(!purchases.length){
+       historyList.innerHTML='<div class="bc-history-empty">No completed Coin Shop purchases yet. When verified purchases are enabled in the future, they will appear here.</div>';
+     }else{
+       for(const tx of purchases){
+         const row=document.createElement("div");row.className="bc-history-row";
+         const info=document.createElement("div"),name=document.createElement("strong"),date=document.createElement("small"),amount=document.createElement("b");
+         name.textContent=String(tx.reason||"Coin pack purchase");
+         date.textContent=tx.created_at?new Date(tx.created_at).toLocaleString():"Date unavailable";
+         amount.textContent="+"+Number(tx.amount||0).toLocaleString()+" coins";
+         info.append(name,date);row.append(info,amount);historyList.append(row);
+       }
+     }
+     historyNote.textContent="Showing completed Coin Shop purchases from your shared wallet.";
+   }catch(e){
+     historyNote.textContent="Could not refresh purchase history.";
+     historyList.innerHTML='<div class="bc-history-empty"></div>';
+     historyList.firstChild.textContent=String(e?.message||"Wallet request failed");
+   }finally{refresh.disabled=false;}
+ }
  shop.querySelectorAll("[data-bc-buy]").forEach(btn=>btn.addEventListener("click",()=>{
-   error.textContent="Error: Not programmed yet. Please try again later.";
+   selectedPack={name:btn.dataset.pack,price:btn.dataset.price,coins:btn.dataset.coins};
+   confirmCopy.textContent=selectedPack.name+" costs "+selectedPack.price+" and includes "+selectedPack.coins+" in-game coins. Payments are not available yet; no money will be charged and no coins will be added.";
+   confirmBox.classList.add("on");error.textContent="";
  }));
- document.getElementById("bc-shop-close").addEventListener("click",()=>{shop.style.display="none"});
- document.addEventListener("keydown",e=>{if(e.key==="Escape")shop.style.display="none"});
- window.openCoinShop=function(){shop.style.display="block";error.textContent="";};
+ document.getElementById("bc-confirm-cancel").addEventListener("click",closeConfirm);
+ document.getElementById("bc-confirm-buy").addEventListener("click",()=>{
+   error.textContent="Error: Rupee payments are not available yet. No payment was taken and no coins were added.";
+   closeConfirm();
+ });
+ document.getElementById("bc-history-refresh").addEventListener("click",loadHistory);
+ document.getElementById("bc-shop-close").addEventListener("click",()=>{shop.style.display="none";closeConfirm();});
+ document.addEventListener("keydown",e=>{if(e.key==="Escape"&&shop.style.display==="block"){shop.style.display="none";closeConfirm();}});
+ window.openCoinShop=function(){shop.style.display="block";error.textContent="";closeConfirm();loadHistory();};
 })();
 </script>
 <!-- END BLITZED ARCADE RUPEE COIN SHOP -->
