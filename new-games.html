@@ -38,6 +38,28 @@ body{background:radial-gradient(ellipse at 12% 0%,#173d69 0,transparent 38%),rad
 .tile:focus-within{outline:2px solid var(--cyan);outline-offset:3px}
 .tile button:focus-visible,.pad button:focus-visible,.gamebar button:focus-visible{outline:3px solid #ffe18a;outline-offset:3px}
 @media(prefers-reduced-motion:reduce){.art:after,.tile,.tile:hover{animation:none;transition:none}}
+
+/* Blitzed Arcade world-art pass: richer lobby cards and distinct world identities */
+.art{height:166px;border-bottom:1px solid #78eaff44;background-size:cover;position:relative;isolation:isolate}
+.art:before{content:"";position:absolute;inset:12% 18%;border:1px solid #baf7ff55;border-radius:50%;transform:rotate(-18deg) scaleY(.42);box-shadow:0 0 24px #5beaff44,inset 0 0 20px #5beaff22;opacity:.85;pointer-events:none}
+.art:after{content:"";position:absolute;inset:0;background:linear-gradient(115deg,transparent 18%,#ffffff12 48%,transparent 72%),linear-gradient(0deg,#03081788,transparent 58%);transform:translateX(-100%);animation:baArtSweep 6s ease-in-out infinite;pointer-events:none}
+@keyframes baArtSweep{0%,35%{transform:translateX(-100%)}75%,100%{transform:translateX(100%)}}
+.tile:nth-child(1) .art{background-image:radial-gradient(circle at 50% 72%,#00e5ff77,transparent 28%),repeating-linear-gradient(90deg,transparent 0 28px,#63eaff16 29px 30px),linear-gradient(145deg,#071c3e,#30145a)}
+.tile:nth-child(2) .art{background-image:radial-gradient(ellipse at 50% 90%,#9dff7b77,transparent 38%),repeating-linear-gradient(125deg,transparent 0 22px,#caff9c12 23px 25px),linear-gradient(145deg,#123e32,#0a1726)}
+.tile:nth-child(3) .art{background-image:radial-gradient(circle at 50% 70%,#6bf4ff77,transparent 34%),linear-gradient(135deg,#082f4b,#28164e)}
+.tile:nth-child(4) .art{background-image:radial-gradient(ellipse at 50% 75%,#7cffb477,transparent 42%),linear-gradient(145deg,#07533f,#102a39)}
+.tile:nth-child(5) .art{background-image:radial-gradient(circle at 50% 55%,#8b79ff99,transparent 34%),radial-gradient(circle at 80% 15%,#e7aaff55,transparent 24%),linear-gradient(145deg,#101443,#27124a)}
+.tile:nth-child(6) .art{background-image:radial-gradient(circle at 50% 90%,#ffe18a88,transparent 34%),linear-gradient(145deg,#1d593e,#1a3152)}
+.tile:nth-child(7) .art{background-image:radial-gradient(circle at 50% 70%,#57eaff88,transparent 35%),repeating-radial-gradient(circle at 50% 110%,transparent 0 20px,#5beaff20 21px 22px),linear-gradient(145deg,#0b2944,#11152f)}
+.tile:nth-child(8) .art{background-image:radial-gradient(ellipse at 50% 90%,#ffc16c77,transparent 38%),linear-gradient(145deg,#263a59,#28163f)}
+.tile:nth-child(9) .art{background-image:radial-gradient(circle at 50% 50%,#b7f4ff88,transparent 32%),linear-gradient(145deg,#23649a,#18204a)}
+.tile:nth-child(10) .art{background-image:radial-gradient(circle at 50% 85%,#73ffd077,transparent 34%),linear-gradient(145deg,#0d494a,#16223c)}
+.tile:nth-child(11) .art{background-image:radial-gradient(circle at 50% 70%,#c19aff88,transparent 35%),linear-gradient(145deg,#28184e,#0d1731)}
+.tile:nth-child(12) .art{background-image:radial-gradient(ellipse at 50% 85%,#ffe08a88,transparent 36%),repeating-linear-gradient(90deg,transparent 0 40px,#fff0c012 41px 43px),linear-gradient(145deg,#4b4928,#17313d)}
+.tile .art{font-size:74px;text-shadow:0 8px 24px #000,0 0 22px #9cefff99}
+@media(max-width:600px){.art{height:112px}.tile .art{font-size:52px}}
+@media(prefers-reduced-motion:reduce){.art:after{animation:none}}
+
 </style></head><body><main class="wrap"><div class="top"><div class="brand">⚡ BLITZED ARCADE · NEW WORLDS</div><div style="display:flex;gap:8px;flex-wrap:wrap"><button id="musicToggle" onclick="toggleMusic()">♫ MUSIC: ON</button><button onclick="exitHub()">← ARCADE HOME</button></div></div>
 <section id="lobby"><div class="hero"><div style="font-size:12px;font-weight:900;letter-spacing:3px;color:#75eaff;margin-bottom:12px">THE NEXT LEVEL STARTS HERE</div><h1>12 WORLDS.<br>12 WAYS TO PLAY.</h1><p>Race, survive, build, defend and explore. Every world has its own challenge, progression and high-score chase. Pick your next obsession.</p><div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:18px"><span class="stat">⚡ 12 UNIQUE MODES</span><span class="stat">🎮 KEYBOARD + TOUCH</span><span class="stat">🏆 PERSONAL BESTS</span></div></div><div class="grid" id="tiles"></div></section>
 <section id="play" class="game"><div class="gamebar"><button onclick="backLobby()">← ALL NEW GAMES</button><div class="stats"><div class="stat">SCORE <b id="score">0</b></div><div class="stat">BEST <b id="best">0</b></div><div class="stat">LEVEL <b id="level">1</b></div><div class="stat">ARCADE WALLET <b id="wallet">Loading…</b></div><div class="stat">TIME <b id="clock">60</b></div></div><button id="pause" onclick="togglePause()" style="background:linear-gradient(120deg,#33445f,#202b48)">Ⅱ PAUSE</button></div><div class="stage"><canvas id="cv" width="900" height="520"></canvas><div id="overlay" class="overlay"><div><h2 id="ovTitle">READY?</h2><p id="ovText"></p><button id="start">START GAME</button></div></div></div><div class="pad"><button data-key="ArrowLeft">◀</button><button data-key="ArrowUp">▲</button><button data-key="ArrowDown">▼</button><button data-key="ArrowRight">▶</button><button data-key=" ">ACTION</button></div><p class="hint" id="hint">Use arrow keys or WASD. On mobile, use the buttons.</p></section></main>
@@ -356,8 +378,46 @@ function drawPremiumFx(){
  }
  c.restore();
 }
+
+function drawWorldBackdrop(){
+ const c=ctx;c.save();c.globalCompositeOperation="screen";
+ const palettes=["#19cfff","#8eff9c","#5eeaff","#7dffb0","#9c83ff","#ffd477","#53dfff","#ffb96e","#9be7ff","#6dffd0","#bb91ff","#ffe29a"];
+ const glow=c.createRadialGradient(W*.5,H*.43,12,W*.5,H*.43,H*.72);glow.addColorStop(0,palettes[game]+"20");glow.addColorStop(1,"#00000000");c.fillStyle=glow;c.fillRect(0,0,W,H);
+ c.globalAlpha=.24;c.strokeStyle=palettes[game];c.lineWidth=1.2;
+ if(game===0||game===9){
+  for(let x=0;x<=W;x+=75){c.beginPath();c.moveTo(W/2,210);c.lineTo(x,H);c.stroke()}
+  for(let y=260;y<H;y+=48){c.beginPath();c.moveTo(100,y);c.lineTo(800,y);c.stroke()}
+  c.globalAlpha=.32;for(let i=0;i<10;i++){let y=(frame*5+i*59)%H;c.fillStyle="#9deeff";c.fillRect(115+(i*71)%650,y,2,18)}
+ }else if(game===1||game===7){
+  c.globalAlpha=.18;for(let i=0;i<7;i++){let x=(i*157-frame*(game===1?.35:.7)+1100)%1000;c.fillStyle=game===1?"#a9ff91":"#ffcf8b";c.beginPath();c.arc(x,330-(i%3)*35,35+(i%3)*9,0,TAU);c.fill()}
+  c.globalAlpha=.25;c.strokeStyle="#d9ffbd";for(let i=0;i<18;i++){let x=(i*61+frame*.8)%W;c.beginPath();c.moveTo(x,0);c.lineTo(x-18,65);c.stroke()}
+ }else if(game===2||game===6){
+  c.globalAlpha=.22;for(let r=55;r<310;r+=55){c.beginPath();c.arc(450,270,r+Math.sin(frame*.025+r)*3,0,TAU);c.stroke()}
+  for(let i=0;i<6;i++){let x=450+Math.cos(frame*.012+i)*300,y=260+Math.sin(frame*.012+i)*175;c.beginPath();c.arc(x,y,4+(i%2)*2,0,TAU);c.fillStyle=palettes[game];c.fill()}
+ }else if(game===3){
+  c.globalAlpha=.13;for(let x of [230,450,670]){c.fillStyle="#d6fff0";c.beginPath();c.moveTo(x,0);c.lineTo(x-100,H);c.lineTo(x+100,H);c.closePath();c.fill()}
+  c.globalAlpha=.28;c.strokeStyle="#d5fff0";c.beginPath();c.ellipse(450,355,250,75,0,0,TAU);c.stroke()
+ }else if(game===4){
+  c.globalAlpha=.3;for(let i=0;i<42;i++){let x=(i*197+frame*(.15+i%3*.05))%W,y=(i*113+Math.sin(frame*.02+i)*18)%H;c.fillStyle=i%4===0?"#d9a8ff":"#c6f5ff";c.beginPath();c.arc(x,y,1+(i%3),0,TAU);c.fill()}
+  c.globalAlpha=.12;c.fillStyle="#9b76ff";c.beginPath();c.ellipse(690,155,175,55,-.45,0,TAU);c.fill()
+ }else if(game===5){
+  c.globalAlpha=.22;c.strokeStyle="#ffe7a4";for(let r=26;r<110;r+=20){c.beginPath();c.arc(690,175,r,0,TAU);c.stroke()}
+  c.globalAlpha=.2;for(let i=0;i<9;i++){let x=(i*117+frame*.5)%W;c.fillStyle="#fff2c2";c.beginPath();c.arc(x,75+(i%3)*25,2,0,TAU);c.fill()}
+ }else if(game===8){
+  c.globalAlpha=.2;c.strokeStyle="#e1f8ff";for(let i=0;i<7;i++){let x=(i*160-frame*.45+W)%W,y=90+(i%3)*65;c.beginPath();c.ellipse(x,y,48,13,0,0,TAU);c.stroke()}
+  c.globalAlpha=.16;c.fillStyle="#fff";c.beginPath();c.arc(730,110,45,0,TAU);c.fill()
+ }else if(game===10){
+  c.globalAlpha=.2;for(const [x,y] of [[205,100],[695,100],[205,420],[695,420]]){let g=c.createRadialGradient(x,y,2,x,y,75);g.addColorStop(0,"#d8a7ff88");g.addColorStop(1,"#d8a7ff00");c.fillStyle=g;c.fillRect(x-75,y-75,150,150)}
+  c.globalAlpha=.18;c.strokeStyle="#d8baff";for(let i=0;i<5;i++){c.beginPath();c.moveTo(160+i*145,35);c.lineTo(160+i*145,485);c.stroke()}
+ }else if(game===11){
+  c.globalAlpha=.16;c.strokeStyle="#fff0b8";for(let x=245;x<800;x+=145){c.beginPath();c.moveTo(x,80);c.lineTo(x-45,455);c.stroke()}
+  c.globalAlpha=.18;for(let i=0;i<12;i++){let y=(frame*1.4+i*47)%H;c.fillStyle="#fff0c4";c.fillRect(220+(i*83)%560,y,3,3)}
+ }
+ c.restore();
+}
+
 function draw(){
- drawBackground();const s=S;
+ drawBackground();drawWorldBackdrop();const s=S;
  text(G[game]?.[0]?.toUpperCase()||"BLITZED",24,30,17,"#e5f8ff");
  text("SCORE "+score,24,55,14,"#9ceaff");
  text("♥ "+s.hp,835,30,18,"#ff9eb1","right");
