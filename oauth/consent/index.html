@@ -1,0 +1,163 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Authorize · Blitzed Arcade</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<style>
+:root{color-scheme:dark;font-family:Arial,Helvetica,sans-serif;background:#030713;color:#f7fbff}
+*{box-sizing:border-box}body{margin:0;min-height:100vh;display:grid;place-items:center;padding:22px;background:radial-gradient(ellipse at 50% 0%,#17417b88,transparent 55%),#030713}
+main{width:min(100%,520px);padding:30px;border:1px solid #3976c8;border-radius:22px;background:linear-gradient(145deg,#10264a,#080f22);box-shadow:0 22px 70px #0009}
+.brand{text-align:center;color:#8bdcff;font-weight:900;letter-spacing:2px;font-size:13px}
+h1{text-align:center;font-size:30px;margin:12px 0}p{color:#c3d4ed;line-height:1.55}
+.panel{margin-top:20px;padding:18px;border:1px solid #31558d;border-radius:14px;background:#07152e}
+label{display:block;margin:12px 0 6px;color:#d9eaff;font-size:13px;font-weight:700}
+input{width:100%;padding:13px;border:1px solid #31558d;border-radius:9px;background:#030b1c;color:white;font-size:16px}
+button,.link{display:inline-block;width:100%;padding:13px 16px;border:0;border-radius:10px;background:linear-gradient(100deg,#147cff,#7555ed);color:white;font-weight:900;font-size:15px;text-align:center;text-decoration:none;cursor:pointer;margin-top:12px}
+button.secondary{background:#263c60;border:1px solid #5275a8}
+button:disabled{opacity:.55;cursor:wait}
+.small{font-size:12px;color:#91a9ca;overflow-wrap:anywhere}
+.status{min-height:24px;margin-top:12px;color:#ffb8c0;font-size:13px;line-height:1.5}
+.perms{padding-left:20px;color:#d9eaff;line-height:1.8}
+.hidden{display:none!important}
+</style>
+</head>
+<body>
+<main>
+  <div class="brand">⚡ BLITZED ARCADE</div>
+  <h1 id="heading">Secure sign-in</h1>
+  <p id="intro">Sign in with your Blitzed Arcade account to continue.</p>
+
+  <section id="loginPanel" class="panel">
+    <form id="loginForm">
+      <label for="email">Email address</label>
+      <input id="email" type="email" autocomplete="email" required>
+      <label for="password">Password</label>
+      <input id="password" type="password" autocomplete="current-password" required>
+      <button id="loginButton" type="submit">Sign in to Blitzed Arcade</button>
+    </form>
+    <p class="small">Need an account? <a href="../../" style="color:#8bdcff">Create one on Blitzed Arcade</a>, then return to this page.</p>
+  </section>
+
+  <section id="consentPanel" class="panel hidden">
+    <p><strong id="clientName">An application</strong> is requesting permission to use your Blitzed Arcade account.</p>
+    <p class="small">Redirect address: <span id="redirectUri"></span></p>
+    <div id="scopeWrap" class="hidden">
+      <p><strong>Requested information:</strong></p>
+      <ul id="scopes" class="perms"></ul>
+    </div>
+    <button id="approveButton" type="button">Approve and continue</button>
+    <button id="denyButton" class="secondary" type="button">Deny request</button>
+  </section>
+
+  <p id="status" class="status" role="status" aria-live="polite"></p>
+</main>
+<script>
+(() => {
+  "use strict";
+  const SUPABASE_URL = "https://asvseemkpvbftpodimtq.supabase.co";
+  const SUPABASE_PUBLISHABLE_KEY = "sb_publishable_GOj2EKHO8wpxvSCDjncSiA_DPp1guZs";
+  const supabaseClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY);
+  const params = new URLSearchParams(window.location.search);
+  const authorizationId = params.get("authorization_id");
+  const $ = id => document.getElementById(id);
+  let busy = false;
+
+  function setStatus(message, isError = true) {
+    $("status").textContent = message;
+    $("status").style.color = isError ? "#ffb8c0" : "#8fffc2";
+  }
+  function setBusy(value) {
+    busy = value;
+    ["loginButton","approveButton","denyButton"].forEach(id => {
+      const el = $(id);
+      if (el) el.disabled = value;
+    });
+  }
+  function showLogin() {
+    $("heading").textContent = "Sign in to continue";
+    $("intro").textContent = "Use your existing Blitzed Arcade account. Your password is sent directly to Blitzed Arcade's Supabase Auth service.";
+    $("loginPanel").classList.remove("hidden");
+    $("consentPanel").classList.add("hidden");
+  }
+  async function loadConsent() {
+    if (!authorizationId) {
+      showLogin();
+      setStatus("This page needs an OAuth authorization request. Open Blitzed AI and choose Continue with Blitzed Arcade.");
+      return;
+    }
+    const { data: sessionData, error: sessionError } = await supabaseClient.auth.getSession();
+    if (sessionError) throw sessionError;
+    if (!sessionData.session) {
+      showLogin();
+      return;
+    }
+    const { data, error } = await supabaseClient.auth.oauth.getAuthorizationDetails(authorizationId);
+    if (error) throw error;
+    if (!data) throw new Error("The authorization request could not be found.");
+    if (!("authorization_id" in data) && data.redirect_url) {
+      window.location.replace(data.redirect_url);
+      return;
+    }
+    $("heading").textContent = "Authorize Blitzed AI";
+    $("intro").textContent = "Review what this app is asking to access before you continue.";
+    $("loginPanel").classList.add("hidden");
+    $("consentPanel").classList.remove("hidden");
+    $("clientName").textContent = data.client?.name || "A connected application";
+    $("redirectUri").textContent = data.redirect_uri || "Not provided";
+    const scopeItems = String(data.scope || "").split(/\s+/).filter(Boolean);
+    $("scopes").replaceChildren();
+    scopeItems.forEach(scope => {
+      const li = document.createElement("li");
+      li.textContent = scope;
+      $("scopes").appendChild(li);
+    });
+    $("scopeWrap").classList.toggle("hidden", scopeItems.length === 0);
+  }
+
+  $("loginForm").addEventListener("submit", async event => {
+    event.preventDefault();
+    if (busy) return;
+    setBusy(true);
+    try {
+      const { error } = await supabaseClient.auth.signInWithPassword({
+        email: $("email").value.trim(),
+        password: $("password").value
+      });
+      if (error) throw error;
+      await loadConsent();
+    } catch (error) {
+      setStatus(error.message || "Sign-in failed. Please try again.");
+    } finally {
+      setBusy(false);
+    }
+  });
+
+  async function decide(approve) {
+    if (busy || !authorizationId) return;
+    setBusy(true);
+    try {
+      const result = approve
+        ? await supabaseClient.auth.oauth.approveAuthorization(authorizationId)
+        : await supabaseClient.auth.oauth.denyAuthorization(authorizationId);
+      if (result.error) throw result.error;
+      const redirectUrl = result.data?.redirect_url;
+      if (!redirectUrl) throw new Error("Supabase did not return a redirect address.");
+      window.location.assign(redirectUrl);
+    } catch (error) {
+      setStatus(error.message || "Could not process this authorization request.");
+      setBusy(false);
+    }
+  }
+  $("approveButton").addEventListener("click", () => decide(true));
+  $("denyButton").addEventListener("click", () => decide(false));
+
+  loadConsent().catch(error => {
+    console.error("OAuth consent page error:", error);
+    setStatus(error.message || "Could not load the authorization request.");
+  });
+})();
+</script>
+</body>
+</html>
