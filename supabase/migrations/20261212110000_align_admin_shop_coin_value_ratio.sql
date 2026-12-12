@@ -13,7 +13,7 @@ begin
      or p_tier not in ('lite','pro','ultimate','admin_owner') then
     return jsonb_build_object('success',false,'error','Invalid one-time admin purchase');
   end if;
-  v_price := case p_tier when 'lite' then 1990000000 when 'pro' then 19900000000
+  v_price := case p_tier when 'lite' then 1990000000 when 'pro' then 4990000000
     when 'ultimate' then 9990000000 else 15000000000 end;
   v_rank := case p_tier when 'lite' then 1 when 'pro' then 2 when 'ultimate' then 3 else 4 end;
   if exists(select 1 from private.arcade_admins a where a.user_id=p_user_id) then
@@ -38,7 +38,7 @@ begin
       'status','active','billing_type','one_time','amount_spent',0,'balance',coalesce(v_balance,0));
   end if;
   v_amount_due := case when v_current_status='active' and v_current_billing='one_time'
-    then v_price - case v_current_tier when 'lite' then 1990000000 when 'pro' then 19900000000
+    then v_price - case v_current_tier when 'lite' then 1990000000 when 'pro' then 4990000000
       when 'ultimate' then 9990000000 when 'admin_owner' then 15000000000 else 0 end
     else v_price end;
   if v_amount_due <= 0 then return jsonb_build_object('success',false,'error','Invalid upgrade amount'); end if;
