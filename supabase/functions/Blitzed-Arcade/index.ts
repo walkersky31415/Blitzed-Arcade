@@ -21,8 +21,9 @@ Deno.serve(async (req: Request) => {
     return json({ error: "Method not allowed" }, 405);
   }
 
-  const authHeader = req.headers.get("Authorization");
-  if (!authHeader?.startsWith("Bearer ")) return json({ error: "Sign-in required" }, 401);
+  const authHeader = req.headers.get("Authorization") || "";
+  const token = /^Bearer\\s+(.+)$/i.exec(authHeader)?.[1]?.trim() || "";
+  if (!token) return json({ error: "Sign-in required" }, 401);
 
   const supabaseUrl = Deno.env.get("SUPABASE_URL");
   const anonKey = Deno.env.get("SUPABASE_ANON_KEY");
@@ -33,10 +34,10 @@ Deno.serve(async (req: Request) => {
   }
 
   const userClient = createClient(supabaseUrl, anonKey, {
-    global: { headers: { Authorization: authHeader } },
+    global: { headers: { Authorization: `Bearer ${token}` } },
     auth: { persistSession: false, autoRefreshToken: false },
   });
-  const { data: { user }, error: authError } = await userClient.auth.getUser();
+  const { data: { user }, error: authError } = await userClient.auth.getUser(token);
   if (authError || !user) return json({ error: "Invalid or expired session" }, 401);
 
   // Service-role access stays inside this Edge Function and is never returned to the browser.
