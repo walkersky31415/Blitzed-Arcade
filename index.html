@@ -1227,6 +1227,7 @@ async function admin(){
   if(!me.admin){await adminPaid();return;}
 
   status.textContent="Loading server player list…"; list.innerHTML="";
+  if(window.__loadOwnerCoinRequests)await window.__loadOwnerCoinRequests();
   try{
     const data=await arcadeServer("admin_players");
     adminPlayersCache=Array.isArray(data.players)?data.players:[];
@@ -1259,7 +1260,6 @@ async function admin(){
       controls.append(add,remove); row.append(heading,amountLabel,amount,reasonLabel,reason,controls); list.append(row);
     }
     filterAdminPlayers();
-    if(window.__loadOwnerCoinRequests)await window.__loadOwnerCoinRequests();
   }catch(err){status.textContent=err.message||"Could not load server players.";list.innerHTML="";}
 }
 
