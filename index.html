@@ -2314,7 +2314,6 @@ if(!db.set.seen){db.set.seen=1;save()}
           <div class="ba-price">₹1,500 · One-time</div><button type="button" class="ba-rupee" data-ba-rupee>Pay ₹1,500 once</button>
           <div class="ba-price">₹400 · Monthly</div><button type="button" class="ba-rupee" data-ba-rupee>Pay ₹400/month</button>
         </div>
-        </div>
       </section>
     </div>
     <div id="ba-message" aria-live="polite"></div>
@@ -2430,7 +2429,7 @@ if(!db.set.seen){db.set.seen=1;save()}
       const status=document.getElementById("admOwnerRequestStatus");if(status)status.textContent=decision==="approve"?"Request approved. The coin balance has been updated.":"Request denied. No coins were changed.";
       await loadOwnerRequests();
       if(result.balance!==undefined&&typeof window.__blitzedRefreshUi==="function")window.__blitzedRefreshUi();
-    }catch(e){message(e.message||"Could not process request.",true)}
+    }catch(e){const status=document.getElementById("admOwnerRequestStatus");if(status)status.textContent="Could not process request: "+(e.message||"Try again.");}
   }
   const requestButton=document.getElementById("adm-send-coin-request");
   if(requestButton)requestButton.addEventListener("click",async()=>{
