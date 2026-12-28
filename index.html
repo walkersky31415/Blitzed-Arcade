@@ -514,7 +514,7 @@ input::placeholder,textarea::placeholder{color:#91a7c9}
 <div class="grid" id="achGrid"></div><br><button class="sec" onclick="show('menu')">← Back</button></section>
 
 <section id="s_admin" class="scr page"><div class="hero"><h1 style="font-size:44px">🛡️ SERVER ADMIN</h1><p id="admIntro">Owner-only coin management and tier-based player moderation.</p></div>
-<div class="card col" id="admOwnerTools"><p class="mu">Owner-only coin changes are recorded in the private server audit log. Each adjustment is limited to 1,000,000 coins. Removals cannot make a balance negative.</p><input id="admSearch" type="search" placeholder="Search player names…" aria-label="Search player names" oninput="filterAdminPlayers()"><p id="admStatus" class="mu">Loading server player list…</p><div id="admList" class="col"></div><button type="button" class="sec" onclick="loadModerationAudit()">View owner-only moderation audit log</button><pre id="admAuditLog" class="mu" hidden style="white-space:pre-wrap;overflow-wrap:anywhere"></pre></div><div id="admPaidPanel" class="card col" hidden>
+<div class="card col" id="admOwnerTools"><p class="mu">Owner-only coin changes are recorded in the private server audit log. There is no 1,000,000-coin transaction cap; the supported wallet balance uses whole-number coin amounts. Removals cannot make a balance negative.</p><input id="admSearch" type="search" placeholder="Search player names…" aria-label="Search player names" oninput="filterAdminPlayers()"><p id="admStatus" class="mu">Loading server player list…</p><div id="admList" class="col"></div><button type="button" class="sec" onclick="loadModerationAudit()">View owner-only moderation audit log</button><pre id="admAuditLog" class="mu" hidden style="white-space:pre-wrap;overflow-wrap:anywhere"></pre></div><div id="admPaidPanel" class="card col" hidden>
 <h2>🛡️ Player Moderation</h2><p id="admPaidStatus" class="mu">Loading player accounts…</p>
 <input id="admPaidSearch" type="search" placeholder="Search players…" aria-label="Search players" oninput="filterPaidModeration()">
 <div id="admPaidPlayers" class="col"></div><hr><h2>📨 Player Reports</h2>
@@ -1236,8 +1236,8 @@ async function admin(){
       row.dataset.search=(player.username+" "+player.user_id).toLowerCase();
       const heading=document.createElement("div");
       heading.innerHTML="<b>"+esc(player.username)+"</b><br><small class=\"mu\">Account: "+esc(player.user_id.slice(0,8))+"… · Current balance: 🪙 "+Number(player.balance).toLocaleString()+"</small>";
-      const amountLabel=document.createElement("label"); amountLabel.textContent="Coin amount to add or remove (1–1,000,000)";
-      const amount=document.createElement("input"); amount.type="number"; amount.min="1"; amount.max="1000000"; amount.step="1"; amount.required=true; amount.placeholder="Type the exact number of coins"; amount.setAttribute("aria-label","Coin amount to add or remove");
+      const amountLabel=document.createElement("label"); amountLabel.textContent="Coin amount to add or remove";
+      const amount=document.createElement("input"); amount.type="number"; amount.min="1"; amount.step="1"; amount.required=true; amount.placeholder="Type the exact number of coins"; amount.setAttribute("aria-label","Coin amount to add or remove");
       const reasonLabel=document.createElement("label"); reasonLabel.textContent="Reason (required)";
       const reason=document.createElement("input"); reason.type="text"; reason.maxLength=160; reason.placeholder="Why are you changing this player's balance?"; reason.setAttribute("aria-label","Reason for coin adjustment");
       const controls=document.createElement("div"); controls.className="row";
@@ -1245,7 +1245,7 @@ async function admin(){
       const remove=document.createElement("button"); remove.className="red"; remove.textContent="Remove coins";
       const apply=async(direction)=>{
         const value=Number(amount.value), why=reason.value.trim();
-        if(!Number.isSafeInteger(value)||value<1||value>1000000){hint("Enter an amount from 1 to 1,000,000.");return;}
+        if(!Number.isSafeInteger(value)||value<1){hint("Enter a positive whole-number amount within the supported wallet limit.");return;}
         if(why.length<3||why.length>160){hint("Enter a reason (3–160 characters).");return;}
         if(direction<0&&!confirm("Remove "+value.toLocaleString()+" coins from "+player.username+"? This cannot be undone here."))return;
         add.disabled=true; remove.disabled=true;
