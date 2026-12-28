@@ -305,16 +305,15 @@ Deno.serve(async (req: Request) => {
     const amount = Number(payload.amount);
     const reason = typeof payload.reason === "string" ? payload.reason.trim() : "";
     if (!username || username.length > 40 || !["add","remove"].includes(direction) ||
-        !Number.isSafeInteger(amount) || amount < 1 || amount > 1000000000000 ||
+        !Number.isSafeInteger(amount) || amount < 1 || amount > Number.MAX_SAFE_INTEGER ||
         reason.length < 3 || reason.length > 300) return json({ error: "Enter a player username, valid coin amount and 3–300 character reason" }, 400);
     const { data: target, error: targetError } = await admin.from("profiles").select("id,username")
       .ilike("username", username).limit(2);
     if (targetError || !target?.length) return json({ error: "Player not found. Check the exact username." }, 404);
     if (target.length > 1) return json({ error: "More than one player has that username. Ask the player for their exact unique username." }, 409);
     const targetId = target[0].id;
-    const { data: isOwner, error: ownerError } = await admin.rpc("is_arcade_coin_admin", { p_user_id: targetId });
-    if (ownerError) return json({ error: "Could not verify target account" }, 500);
-    if (isOwner) return json({ error: "Coin requests cannot target the true Owner account" }, 403);
+    // Admin Owner requests may target any player, including the true Owner.
+    // The true Owner is still the only account allowed to approve or deny the request.
     const { data: request, error } = await admin.from("arcade_admin_coin_requests").insert({
       requester_id: user.id, target_user_id: targetId, direction, amount, reason
     }).select("id").single();
