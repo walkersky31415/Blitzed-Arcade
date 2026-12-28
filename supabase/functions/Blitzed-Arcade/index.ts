@@ -305,7 +305,7 @@ Deno.serve(async (req: Request) => {
     const amount = Number(payload.amount);
     const reason = typeof payload.reason === "string" ? payload.reason.trim() : "";
     if (!username || username.length > 40 || !["add","remove"].includes(direction) ||
-        !Number.isSafeInteger(amount) || amount < 1 || amount > 1000000000000 ||
+        !Number.isSafeInteger(amount) || amount < 1 || amount > Number.MAX_SAFE_INTEGER ||
         reason.length < 3 || reason.length > 300) return json({ error: "Enter a player username, valid coin amount and 3–300 character reason" }, 400);
     const { data: target, error: targetError } = await admin.from("profiles").select("id,username")
       .ilike("username", username).limit(2);
